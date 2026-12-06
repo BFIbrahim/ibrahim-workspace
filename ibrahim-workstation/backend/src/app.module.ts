@@ -3,6 +3,7 @@ import { HealthModule } from "./health/health.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { DashboardModule } from "./dashboard/dashboard.module.js";
 import { ProjectsModule } from "./projects/projects.module.js";
+import { DevelopersModule } from "./developers/developers.module.js";
 
-@Module({ imports: [AuthModule, DashboardModule, HealthModule, ProjectsModule] })
+@Module({ imports: [AuthModule, DashboardModule, HealthModule, ProjectsModule, DevelopersModule] })
 export class AppModule {}

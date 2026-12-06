@@ -2,6 +2,8 @@ import { ArrowLeft, ArrowUpRight, Pencil, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProjectArchiveAction } from "@/components/project-archive-action";
+import { ProjectAssignments } from "@/components/project-assignments";
+import { getDevelopers, getProjectAssignments } from "@/lib/developers";
 import type { ProjectDataResult, ProjectDetailData } from "@/lib/projects";
 import { getProject } from "@/lib/projects";
 
@@ -43,7 +45,7 @@ export default async function ProjectDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; assignmentPage?: string }>;
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const parsedPage = Number(query.page ?? "1");
@@ -51,6 +53,15 @@ export default async function ProjectDetailPage({
   const result = await getProject(id, historyPage);
   if (result.kind !== "ok") return loadFailure(result);
   const { project, history } = result.data;
+  const parsedAssignmentPage = Number(query.assignmentPage ?? "1");
+  const assignmentPage = Number.isInteger(parsedAssignmentPage) && parsedAssignmentPage >= 1 && parsedAssignmentPage <= 1000 ? parsedAssignmentPage : 1;
+  const [assignmentResult, developersResult] = await Promise.all([
+    getProjectAssignments(project.id, assignmentPage),
+    getDevelopers("status=active&archived=active&page=1&pageSize=50"),
+  ]);
+  const assignments = assignmentResult.kind === "ok" ? assignmentResult.data : null;
+  const activeDevelopers = developersResult.kind === "ok" ? developersResult.data.items : [];
+  const activeDeveloperCount = developersResult.kind === "ok" ? developersResult.data.total : 0;
   const historyPages = Math.max(1, Math.ceil(history.total / history.pageSize));
   const baseUrl = `/dashboard/projects/${encodeURIComponent(project.id)}`;
 
@@ -98,6 +109,15 @@ export default async function ProjectDetailPage({
           </div>
         </div>
       </section>
+
+      <ProjectAssignments
+        archived={Boolean(project.archivedAt)}
+        assignments={assignments}
+        developers={activeDevelopers}
+        developerCount={activeDeveloperCount}
+        developerListAvailable={developersResult.kind === "ok"}
+        projectId={project.id}
+      />
 
       <section className="mt-6 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3">

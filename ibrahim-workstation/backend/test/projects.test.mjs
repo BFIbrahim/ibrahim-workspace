@@ -35,9 +35,10 @@ function makeProject(overrides = {}) {
   };
 }
 
-function createService(initialProject = makeProject()) {
+function createService(initialProject = makeProject(), assignments = []) {
   const project = { ...initialProject };
   const events = [];
+  const assignmentEvents = [];
   const transaction = {
     $queryRaw: async () => [],
     project: {
@@ -45,6 +46,18 @@ function createService(initialProject = makeProject()) {
       findFirst: async () => project.archivedAt === null ? { ...project } : null,
       findUnique: async () => ({ ...project }),
       update: async ({ data }) => Object.assign(project, data, { updatedAt: new Date() }),
+    },
+    projectAssignment: {
+      findMany: async ({ where }) => assignments.filter(assignment =>
+        assignment.projectId === where.projectId && assignment.isActive).map(({ id }) => ({ id })),
+      updateMany: async ({ where, data }) => {
+        const active = assignments.filter(assignment => assignment.projectId === where.projectId && assignment.isActive);
+        for (const assignment of active) Object.assign(assignment, data);
+        return { count: active.length };
+      },
+    },
+    projectAssignmentEvent: {
+      createMany: async ({ data }) => { assignmentEvents.push(...data); return { count: data.length }; },
     },
     projectUpdate: {
       create: async ({ data }) => {
@@ -58,7 +71,7 @@ function createService(initialProject = makeProject()) {
       $transaction: callback => callback(transaction),
     },
   };
-  return { service: new ProjectsService(prisma, {}), events, project };
+  return { service: new ProjectsService(prisma, {}), events, project, assignmentEvents, assignments };
 }
 
 test("project input is strict and validates progress and date boundaries", () => {
@@ -188,11 +201,16 @@ test("date relationship validation rejects invalid partial updates", async () =>
 });
 
 test("archive and restore are reversible and append distinct history entries", async () => {
-  const { service, events, project } = createService();
+  const assignment = { id: "assignment-id", projectId, isActive: true };
+  const { service, events, project, assignmentEvents, assignments } = createService(makeProject(), [assignment]);
   await service.archive(projectId, actorId);
   assert.ok(project.archivedAt instanceof Date);
+  assert.equal(assignments[0].isActive, false);
+  assert.equal(assignmentEvents[0].kind, "UNASSIGNED");
+  assert.equal(assignmentEvents[0].actorId, actorId);
   await service.restore(projectId, actorId);
   assert.equal(project.archivedAt, null);
+  assert.equal(assignments[0].isActive, false);
   assert.deepEqual(events.map(event => event.kind), ["ARCHIVED", "RESTORED"]);
   assert.ok(events.every(event => event.actorId === actorId));
   await assert.rejects(service.restore(projectId, actorId), /Project not found/);

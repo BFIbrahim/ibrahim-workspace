@@ -28,7 +28,7 @@ Both the NestJS runtime and Prisma tooling load `backend/.env`. NestJS will use 
 
 TypeScript compiles decorator metadata so Nest can resolve constructor dependencies. The backend uses native Node ESM (`type: module`), NodeNext resolution and `.js` import specifiers. Prisma generation now emits ESM-compatible import specifiers too; domain models are unchanged. No Nest CLI or new validation library is required.
 
-Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Tests verify authentication/session protections, role checks, dashboard aggregation and timezone boundaries, project validation/query/history/archive workflows, health responses, CORS, configuration, and database migration constraints. Authentication, dashboard reads, and Stage 03 project management are implemented. Developer management/assignments and other write workflows remain future stages. CORS is a browser response policy, not authorization.
+Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Tests verify authentication/session protections, role checks, dashboard aggregation and timezone boundaries, project validation/query/history/archive workflows, developer lifecycle and allocations, health responses, CORS, configuration, and database migration constraints. Authentication, dashboard reads, Stage 03 project management, and Stage 04 developer allocation are implemented. Daily work, evaluations, reports, and other write workflows remain future stages. CORS is a browser response policy, not authorization.
 
 `GET /api/dashboard/overview` requires an authenticated session. ADMIN and MANAGER receive workspace totals, recent project updates, recent written developer observations, and their own daily work summary. MEMBER receives only their own daily work summary. The workspace day currently follows `Asia/Dhaka`, matching the initial work-log timezone.
 
@@ -38,7 +38,15 @@ Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Te
 
 Project edits lock the project row inside a database transaction, update the project, and append actor-attributed `ProjectUpdate` records for status, progress, details, creation, and archive/restore. No-op edits do not create misleading activity entries. Archiving preserves the project and its history; archived projects can be filtered, inspected, and restored. List search covers project/client names, with status, priority, client status, archive-state filters, and stable pagination. Activity history is paginated independently on project details.
 
-The Next.js dashboard provides the project list, filters, create/edit forms, detail/activity view, and archive/restore action. Its allowlisted same-origin proxy forwards only the session cookie, origin and CSRF header; frontend code does not access Prisma. Project assignments are intentionally left for Stage 04, and no placeholder developer records were introduced. No schema changes or migration were required.
+The Next.js dashboard provides the project list, filters, create/edit forms, detail/activity view, and archive/restore action. Its allowlisted same-origin proxy forwards only the session cookie, origin and CSRF header; frontend code does not access Prisma. No placeholder developer records were introduced. No schema changes or migration were required.
+
+## Stage 04 developer profiles and project allocations
+
+`DevelopersModule` provides ADMIN/MANAGER-only developer listing, creation, details, updates, assignment history, and activate/deactivate/archive/restore actions. Project assignment routes list current developers and paginated history, assign an active developer, and explicitly unassign them. The project detail UI manages allocations and supports server-side name/email search so developers beyond the initial page can be found; developer pages provide directory, profile, create, and edit views. All browser mutations use the allowlisted same-origin proxy and CSRF protection.
+
+Assignment changes append actor-attributed, timestamped `ProjectAssignmentEvent` rows. Reassigning an existing project/developer pair reuses its row and records a new event; duplicate active assignments are rejected. Deactivating or archiving a developer closes current allocations and records UNASSIGNED events transactionally. Reactivation/restoration does not silently reassign prior projects. Allocations remain current until a manager changes or removes them; there is no automatic midnight reset. Daily task instructions and evaluation attribution must use actual date-specific work records in later stages, not infer responsibility from the current allocation alone.
+
+Focused developer and project tests cover validation, role denial, lifecycle rules, assignment changes/history, archive cleanup, and duplicate/inactive assignment rejection. The backend suite passes 37 tests; workspace lint, TypeScript checks, and production build pass. New routes are verified to reject unauthenticated requests. No live developer data, assignment data, schema migration, commit, push, or deployment was created.
 
 ## Schema design
 

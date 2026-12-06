@@ -5,10 +5,17 @@ export async function proxyProjectsRequest(request: Request, segments: string[] 
   const isCollection = segments.length === 0;
   const isArchiveAction = isId && segments.length === 2 && (segments[1] === "archive" || segments[1] === "restore");
   const isDetail = isId && segments.length === 1;
+  const isAssignmentCollection = isId && segments.length === 2 && segments[1] === "assignments";
+  const isUnassignAction = isId && segments.length === 4 &&
+    segments[1] === "assignments" &&
+    idPattern.test(segments[2]) &&
+    segments[3] === "unassign";
   const allowed =
     (isCollection && ["GET", "POST"].includes(request.method)) ||
     (isDetail && ["GET", "PATCH"].includes(request.method)) ||
-    (isArchiveAction && request.method === "POST");
+    (isArchiveAction && request.method === "POST") ||
+    (isAssignmentCollection && ["GET", "POST"].includes(request.method)) ||
+    (isUnassignAction && request.method === "POST");
   if (!allowed) return Response.json({ message: "Not found." }, { status: 404 });
 
   const headers = new Headers();

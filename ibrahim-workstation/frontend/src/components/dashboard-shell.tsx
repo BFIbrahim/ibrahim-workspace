@@ -24,7 +24,7 @@ import { LogoutButton } from "@/components/logout-button";
 const navigation = [
   { label: "Dashboard", icon: BarChart3, href: "/dashboard" },
   { label: "Projects", icon: BriefcaseBusiness, href: "/dashboard/projects", managerOnly: true },
-  { label: "Developers", icon: UsersRound, planned: true },
+  { label: "Developers", icon: UsersRound, href: "/dashboard/developers", managerOnly: true },
   { label: "Daily Work", icon: CalendarDays, planned: true },
   { label: "Performance", icon: ChartNoAxesCombined, planned: true },
   { label: "Reports", icon: ClipboardList, planned: true },

@@ -174,6 +174,25 @@ export class ProjectsService {
         throw new NotFoundException("Project not found.");
       }
       const occurredAt = new Date();
+      if (archive) {
+        const assignments = await transaction.projectAssignment.findMany({
+          where: { projectId: id, isActive: true },
+          select: { id: true },
+        });
+        if (assignments.length > 0) {
+          await transaction.projectAssignment.updateMany({
+            where: { projectId: id, isActive: true },
+            data: { isActive: false },
+          });
+          await transaction.projectAssignmentEvent.createMany({
+            data: assignments.map(assignment => ({
+              assignmentId: assignment.id,
+              actorId,
+              kind: "UNASSIGNED",
+            })),
+          });
+        }
+      }
       const updated = await transaction.project.update({
         where: { id },
         data: { archivedAt: archive ? occurredAt : null, lastUpdateAt: occurredAt },

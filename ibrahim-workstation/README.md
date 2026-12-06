@@ -12,7 +12,7 @@ The owner selected NestJS for the backend. This supersedes the original Next.js 
 
 ## Current status - December 6, 2026
 
-Stages 01–03 are implemented. Stage 03 adds authenticated project creation, editing, search/filter/pagination, details/activity history, and reversible archiving. Project API access is limited to ADMIN and MANAGER; project updates and history are written transactionally. No project fixtures were added to the live database. No Git commits, pushes or public deployments have been performed.
+Stages 01–04 are implemented. Stage 03 adds authenticated project management; Stage 04 adds developer profiles, current project allocations, and actor-attributed assignment history. Project and developer APIs are limited to ADMIN and MANAGER. Allocation changes are manual and recorded; they do not automatically reset at midnight. No developer or assignment fixtures were added to the live database. No Git commits, pushes or public deployments have been performed.
 
 The separate Ibrahim Workstation organization is on the Free plan. Its existing project wibcujrwfzbawiybbarp in ap-northeast-2 was reused. Oxionix and its projects were not modified. No duplicate or paid project was created.
 
@@ -35,7 +35,9 @@ Four Prisma migrations are applied. The database has 14 management models plus A
 | frontend/src/lib/api.ts | Uncached, bounded server-side HTTP calls to NestJS |
 | frontend/src/app/login and dashboard | English sign-in and protected dashboard |
 | frontend/src/app/dashboard/projects | Project list, create/edit forms, details, and activity history |
+| frontend/src/app/dashboard/developers | Developer directory, profiles, and edit forms |
 | backend/src/projects | Project API, transactional changes, and activity recording |
+| backend/src/developers | Developer API, lifecycle, and assignment history |
 
 Read backend/README.md for database design and a request-by-request explanation.
 
@@ -83,13 +85,13 @@ The temporary localhost credential form has been stopped. The owner supplied set
 - The full Next.js -> NestJS -> Prisma -> Supabase path rendered verified database status. Temporary smoke-test processes were stopped.
 - Security advisor reports only expected informational RLS-without-policy notices; there are no remaining security ERROR/WARN findings from that check. Browser access is intentionally closed because the application uses NestJS authorization.
 
-The initial dev connection uses the project's administrative database role. Select a restricted trusted backend role and separate migration credentials before production deployment. Authentication and project endpoints are implemented; developer management/assignments and other later-stage workflows remain to be built. Project endpoints explicitly restrict both reads and writes to ADMIN/MANAGER.
+The initial dev connection uses the project's administrative database role. Select a restricted trusted backend role and separate migration credentials before production deployment. Authentication, project management, and developer allocation are implemented; daily task instructions, date-specific developer evaluations, and reporting remain future stages. Project and developer endpoints explicitly restrict both reads and writes to ADMIN/MANAGER.
 
 ## Deployment and next stage
 
 Frontend hosting can remain Vercel. The independent NestJS API needs a separately selected Node.js hosting target. No paid provider has been authorized. Prepare all changes for owner review before Git history operations.
 
-Next stage: Stage 04 developer profiles and project assignments. A fresh owner-password rotation remains pending before production use; the local-only reset procedure is documented in backend/src/auth/README.md. No Git commits, pushes or deployments were performed.
+Next: implement Stage 06 Daily Work Management before Stage 05 Developer Performance Tracking. Evaluations must derive attribution from recorded date-specific tasks, not the current project allocation alone; projects can also opt out of developer feedback. Monthly PDF backup and any month-data deletion are deferred to Stage 08A and must remain owner-confirmed. A fresh owner-password rotation remains pending before production use; the local-only reset procedure is documented in backend/src/auth/README.md. No Git commits, pushes or deployments were performed.
 
 ## Tooling notes
 
