@@ -12,7 +12,7 @@ The owner selected NestJS for the backend. This supersedes the original Next.js 
 
 ## Current status - December 6, 2026
 
-Stages 01–04 are implemented. Stage 03 adds authenticated project management; Stage 04 adds developer profiles, current project allocations, and actor-attributed assignment history. Project and developer APIs are limited to ADMIN and MANAGER. Allocation changes are manual and recorded; they do not automatically reset at midnight. No developer or assignment fixtures were added to the live database. No Git commits, pushes or public deployments have been performed.
+Stages 01–04 and the agreed personal Daily Work Planner scope of Stage 06 are implemented. Stage 03 adds authenticated project management; Stage 04 adds developer profiles, current project allocations, and actor-attributed assignment history. Stage 06 adds per-user daily plans, personal tasks and dated progress history, explicit carry-forward of unfinished tasks, and end-of-day notes. Project and developer APIs are limited to ADMIN and MANAGER; each user can access only their own daily work. Allocation changes are manual and recorded; they do not automatically reset at midnight. No developer, assignment, or daily-work fixtures were added to the live database. No Git commits, pushes or public deployments have been performed.
 
 The separate Ibrahim Workstation organization is on the Free plan. Its existing project wibcujrwfzbawiybbarp in ap-northeast-2 was reused. Oxionix and its projects were not modified. No duplicate or paid project was created.
 
@@ -36,6 +36,11 @@ Four Prisma migrations are applied. The database has 14 management models plus A
 | frontend/src/app/login and dashboard | English sign-in and protected dashboard |
 | frontend/src/app/dashboard/projects | Project list, create/edit forms, details, and activity history |
 | frontend/src/app/dashboard/developers | Developer directory, profiles, and edit forms |
+| backend/src/daily-work | Per-user daily log, task status/history, and carry-forward workflows |
+| backend/src/repositories/daily-work.repository.ts | Daily log and eligible unfinished-task queries |
+| frontend/src/app/dashboard/daily-work | Daily planner page and date navigation |
+| frontend/src/components/daily-work-planner.tsx | Plan, task, progress, carry-forward, and end-of-day UI |
+| frontend/src/lib/daily-work-proxy.ts | Allowlisted same-origin Daily Work API proxy |
 | backend/src/projects | Project API, transactional changes, and activity recording |
 | backend/src/developers | Developer API, lifecycle, and assignment history |
 
@@ -76,8 +81,8 @@ The temporary localhost credential form has been stopped. The owner supplied set
 
 ## Verification evidence
 
-- All 30 backend test results passed, including project validation, filtering/pagination, transactional activity snapshots, status/progress changes, date rules, archive/restore, authentication and role checks.
-- Workspace lint and TypeScript checks passed. The frontend production build passed with the project routes and same-origin project proxy.
+- All 44 backend test results passed, including daily-work validation, ownership boundaries, idempotent start/end, task status/progress history, carry-forward, project workflows, authentication and role checks.
+- Workspace lint, frontend/backend TypeScript checks, and production builds passed with the Daily Work page and same-origin API routes.
 - Real PostgreSQL query over verified TLS passed.
 - Prisma deploy and status confirmed all four migrations applied.
 - Production-mode NestJS startup, database readiness HTTP 200 and a Prisma model query passed.
@@ -85,13 +90,13 @@ The temporary localhost credential form has been stopped. The owner supplied set
 - The full Next.js -> NestJS -> Prisma -> Supabase path rendered verified database status. Temporary smoke-test processes were stopped.
 - Security advisor reports only expected informational RLS-without-policy notices; there are no remaining security ERROR/WARN findings from that check. Browser access is intentionally closed because the application uses NestJS authorization.
 
-The initial dev connection uses the project's administrative database role. Select a restricted trusted backend role and separate migration credentials before production deployment. Authentication, project management, and developer allocation are implemented; daily task instructions, date-specific developer evaluations, and reporting remain future stages. Project and developer endpoints explicitly restrict both reads and writes to ADMIN/MANAGER.
+The initial dev connection uses the project's administrative database role. Select a restricted trusted backend role and separate migration credentials before production deployment. Authentication, project management, developer allocation, and the agreed personal daily planner scope are implemented. Developer performance tracking, reporting, and Discord message sending remain future stages. Project and developer endpoints explicitly restrict both reads and writes to ADMIN/MANAGER.
 
 ## Deployment and next stage
 
 Frontend hosting can remain Vercel. The independent NestJS API needs a separately selected Node.js hosting target. No paid provider has been authorized. Prepare all changes for owner review before Git history operations.
 
-Next: implement Stage 06 Daily Work Management before Stage 05 Developer Performance Tracking. Evaluations must derive attribution from recorded date-specific tasks, not the current project allocation alone; projects can also opt out of developer feedback. Monthly PDF backup and any month-data deletion are deferred to Stage 08A and must remain owner-confirmed. A fresh owner-password rotation remains pending before production use; the local-only reset procedure is documented in backend/src/auth/README.md. No Git commits, pushes or deployments were performed.
+Next: Stage 05 Developer Performance Tracking. Evaluations must derive attribution from recorded date-specific tasks, not the current project allocation alone; projects can also opt out of developer feedback. Discord sending remains Stage 07 and must be an explicit, previewed user action; the planner does not send messages. Monthly PDF backup and any month-data deletion are deferred to Stage 08A and must remain owner-confirmed. A fresh owner-password rotation remains pending before production use; the local-only reset procedure is documented in backend/src/auth/README.md. No Git commits, pushes or deployments were performed.
 
 ## Tooling notes
 

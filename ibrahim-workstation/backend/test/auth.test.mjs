@@ -81,6 +81,7 @@ test("authentication HTTP security and session lifecycle",async(t)=>{
       assert.equal((await client.request("/auth/me")).status,401);
       assert.equal((await client.request("/projects")).status,401);
       assert.equal((await client.request("/developers")).status,401);
+      assert.equal((await client.request("/daily-work")).status,401);
       assert.equal((await client.request("/projects/81a22b74-9581-4f4e-9e2b-5fae10eb2128/assignments")).status,401);
       const token=await client.request("/auth/csrf");csrf=token.body.csrfToken;
       assert.match(csrf,/^[a-f0-9]{64}$/);assert.match(client.lastSetCookie,/HttpOnly/i);assert.match(client.lastSetCookie,/SameSite=Lax/i);
@@ -98,6 +99,7 @@ test("authentication HTTP security and session lifecycle",async(t)=>{
       const loggedIn=await login();assert.notEqual(client.cookie,originalCookie);assert.ok(!JSON.stringify(loggedIn.body).includes("passwordHash"));
       assert.equal((await browser(originalCookie).request("/auth/me")).status,401);
       assert.equal((await client.request("/auth/me")).status,200);
+      assert.equal((await client.request("/daily-work/start",{method:"POST",body:{}})).status,403);
       assert.equal((await browser(client.cookie+"tampered").request("/auth/me")).status,401);
       assert.ok([...db.sessions.keys()].every(key=>/^[a-f0-9]{64}$/.test(key)));
     });
