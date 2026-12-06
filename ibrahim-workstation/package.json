@@ -1,0 +1,32 @@
+{
+  "name": "ibrahim-workstation",
+  "private": true,
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "dev": "concurrently --kill-others -n frontend,backend \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "npm run dev --workspace=@ibrahim/frontend",
+    "dev:backend": "npm run dev --workspace=@ibrahim/backend",
+    "build": "npm run db:generate && npm run build --workspace=@ibrahim/backend && npm run build --workspace=@ibrahim/frontend",
+    "start": "concurrently --kill-others -n frontend,backend \"npm run start:frontend\" \"npm run start:backend\"",
+    "start:frontend": "npm run start --workspace=@ibrahim/frontend",
+    "start:backend": "npm run start --workspace=@ibrahim/backend",
+    "test:backend": "npm run test --workspace=@ibrahim/backend",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p frontend/tsconfig.json && tsc --noEmit -p backend/tsconfig.json",
+    "db:validate": "npm run db:validate --workspace=@ibrahim/backend",
+    "db:format": "npm run db:format --workspace=@ibrahim/backend",
+    "db:generate": "npm run db:generate --workspace=@ibrahim/backend",
+    "db:migrate:deploy": "npm run db:migrate:deploy --workspace=@ibrahim/backend",
+    "db:migrate:status": "npm run db:migrate:status --workspace=@ibrahim/backend"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.0.0",
+    "typescript": "^5.0.0",
+    "@types/node": "^24.0.0"
+  }
+}

@@ -1,0 +1,448 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
+enum ProjectStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ClientStatus {
+  NO_ACTION_REQUIRED
+  AWAITING_CLIENT
+  ACTION_REQUIRED
+  RESOLVED
+}
+
+enum ProjectUpdateKind {
+  CREATED
+  DETAILS_CHANGED
+  STATUS_CHANGED
+  PROGRESS_CHANGED
+  NOTE
+  ARCHIVED
+  RESTORED
+}
+
+enum AssignmentEventKind {
+  ASSIGNED
+  UNASSIGNED
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+}
+
+enum WorkLogStatus {
+  OPEN
+  ENDED
+}
+
+enum CommunicationDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum CommunicationStatus {
+  NO_ACTION_REQUIRED
+  AWAITING_CLIENT
+  FOLLOW_UP_REQUIRED
+  RESOLVED
+}
+
+enum DiscordUpdateKind {
+  START_OF_DAY
+  END_OF_DAY
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// Users are application accounts; developers may be managed without an account.
+// This is one shared internal workspace, not a multi-tenant schema.
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String    @db.VarChar(150)
+  email        String    @unique @db.VarChar(254)
+  passwordHash String    @db.VarChar(255)
+  role         UserRole  @default(MEMBER)
+  isActive     Boolean   @default(true)
+  archivedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  developer         Developer?
+  createdDevelopers Developer[]              @relation("DeveloperCreator")
+  createdProjects   Project[]                @relation("ProjectCreator")
+  projectUpdates    ProjectUpdate[]
+  assignmentEvents  ProjectAssignmentEvent[]
+  evaluations       DailyEvaluation[]
+  dailyWorkLogs     DailyWorkLog[]
+  communications    ClientCommunication[]
+  discordUpdates    DiscordUpdate[]
+  discordAttempts   DiscordDeliveryAttempt[]
+  sessions          AuthSession[]
+
+  @@index([isActive, role])
+}
+
+// Ephemeral authentication state; store only a hash of the opaque session ID.
+model AuthSession {
+  tokenHash String   @id @db.Char(64)
+  userId    String?  @db.Uuid
+  data      Json     @db.JsonB
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model AuthThrottle {
+  keyHash   String   @id @db.Char(64)
+  attempts  Int      @default(1)
+  expiresAt DateTime @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model Developer {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String?   @unique @db.Uuid
+  createdById        String    @db.Uuid
+  name               String    @db.VarChar(150)
+  email              String?   @db.VarChar(254)
+  contactInformation String?
+  internalNotes      String?
+  isActive           Boolean   @default(true)
+  archivedAt         DateTime? @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+
+  user        User?               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdBy   User                @relation("DeveloperCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignments ProjectAssignment[]
+  evaluations DailyEvaluation[]
+  tasks       DailyTask[]
+
+  @@index([isActive, archivedAt])
+  @@index([createdById])
+  @@index([name])
+}
+
+model Project {
+  id            String        @id @default(uuid()) @db.Uuid
+  createdById   String        @db.Uuid
+  name          String        @db.VarChar(200)
+  clientName    String        @db.VarChar(200)
+  websiteUrl    String?       @db.VarChar(2048)
+  description   String?
+  status        ProjectStatus @default(NOT_STARTED)
+  priority      Priority      @default(MEDIUM)
+  startDate     DateTime?     @db.Date
+  deadline      DateTime?     @db.Date
+  progress      Int           @default(0)
+  lastUpdateAt  DateTime      @default(now()) @db.Timestamptz(3)
+  nextAction    String?
+  clientStatus  ClientStatus  @default(NO_ACTION_REQUIRED)
+  internalNotes String?
+  archivedAt    DateTime?     @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+
+  createdBy      User                  @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignments    ProjectAssignment[]
+  updates        ProjectUpdate[]
+  evaluations    DailyEvaluation[]
+  tasks          DailyTask[]
+  communications ClientCommunication[]
+  dailyPlans     DailyWorkProject[]
+
+  @@index([archivedAt, status])
+  @@index([priority, deadline])
+  @@index([clientStatus])
+  @@index([createdById])
+  @@index([name])
+}
+
+// One reusable assignment per pair; append events on every assign/unassign.
+model ProjectAssignment {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  developerId String   @db.Uuid
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  project   Project                  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  developer Developer                @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  events    ProjectAssignmentEvent[]
+
+  @@unique([projectId, developerId])
+  @@index([developerId, isActive])
+  @@index([projectId, isActive])
+}
+
+model ProjectAssignmentEvent {
+  id           String              @id @default(uuid()) @db.Uuid
+  assignmentId String              @db.Uuid
+  actorId      String              @db.Uuid
+  kind         AssignmentEventKind
+  occurredAt   DateTime            @default(now()) @db.Timestamptz(3)
+
+  assignment ProjectAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  actor      User              @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([assignmentId, occurredAt])
+  @@index([actorId])
+}
+
+// Append-only in business services. Change the project and append its event
+// in the same transaction so historical monthly reporting remains possible.
+model ProjectUpdate {
+  id               String            @id @default(uuid()) @db.Uuid
+  projectId        String            @db.Uuid
+  actorId          String            @db.Uuid
+  kind             ProjectUpdateKind
+  note             String?
+  previousStatus   ProjectStatus?
+  newStatus        ProjectStatus?
+  previousProgress Int?
+  newProgress      Int?
+  changes          Json?             @db.JsonB
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  actor   User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, createdAt])
+  @@index([actorId])
+  @@index([kind, createdAt])
+}
+
+model DailyEvaluation {
+  id                   String    @id @default(uuid()) @db.Uuid
+  developerId          String    @db.Uuid
+  projectId            String?   @db.Uuid
+  evaluatorId          String    @db.Uuid
+  evaluationDate       DateTime  @db.Date
+  goodPoints           String?
+  improvementAreas     String?
+  workQuality          String?
+  communicationQuality String?
+  taskCompletion       String?
+  overallObservation   String
+  // Optional human-entered 1–5 rating; never a computed performance score.
+  rating               Int?
+  archivedAt           DateTime? @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+
+  developer Developer @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  evaluator User      @relation(fields: [evaluatorId], references: [id], onDelete: Restrict)
+
+  // Multiple observations on the same day are permitted.
+  @@index([developerId, evaluationDate])
+  @@index([projectId, evaluationDate])
+  @@index([evaluatorId, evaluationDate])
+}
+
+model DailyWorkLog {
+  id                         String        @id @default(uuid()) @db.Uuid
+  userId                     String        @db.Uuid
+  workDate                   DateTime      @db.Date
+  timeZone                   String        @default("Asia/Dhaka") @db.VarChar(100)
+  status                     WorkLogStatus @default(OPEN)
+  workPlan                   String?
+  pendingClientMessages      String?
+  followUpTasks              String?
+  importantNotes             String?
+  problemsFaced              String?
+  clientCommunicationSummary String?
+  developerUpdates           String?
+  tomorrowPlan               String?
+  startedAt                  DateTime      @default(now()) @db.Timestamptz(3)
+  endedAt                    DateTime?     @db.Timestamptz(3)
+  archivedAt                 DateTime?     @db.Timestamptz(3)
+  createdAt                  DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime      @updatedAt @db.Timestamptz(3)
+
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  projects       DailyWorkProject[]
+  tasks          DailyTask[]
+  carriedTasks   DailyTaskCarryForward[] @relation("CarryDestination")
+  forwardedTasks DailyTaskCarryForward[] @relation("CarrySource")
+  communications ClientCommunication[]
+  discordUpdates DiscordUpdate[]
+
+  @@unique([userId, workDate])
+  @@index([userId, status])
+  @@index([workDate])
+}
+
+model DailyWorkProject {
+  dailyWorkLogId String   @db.Uuid
+  projectId      String   @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  dailyWorkLog DailyWorkLog @relation(fields: [dailyWorkLogId], references: [id], onDelete: Restrict)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@id([dailyWorkLogId, projectId])
+  @@index([projectId])
+}
+
+// Keep the originating work log permanently; carry-forward adds a link,
+// not a duplicate task or a reassignment that erases its original workday.
+model DailyTask {
+  id             String     @id @default(uuid()) @db.Uuid
+  dailyWorkLogId String     @db.Uuid
+  projectId      String?    @db.Uuid
+  developerId    String?    @db.Uuid
+  title          String     @db.VarChar(250)
+  description    String?
+  status         TaskStatus @default(NOT_STARTED)
+  priority       Priority   @default(MEDIUM)
+  progressNotes  String?
+  blockedReason  String?
+  dueDate        DateTime?  @db.Date
+  completedAt    DateTime?  @db.Timestamptz(3)
+  archivedAt     DateTime?  @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
+
+  dailyWorkLog  DailyWorkLog            @relation(fields: [dailyWorkLogId], references: [id], onDelete: Restrict)
+  project       Project?                @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  developer     Developer?              @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  carryForwards DailyTaskCarryForward[]
+
+  @@index([dailyWorkLogId, status])
+  @@index([projectId, status])
+  @@index([developerId, status])
+  @@index([status, dueDate])
+}
+
+model DailyTaskCarryForward {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @db.Uuid
+  fromLogId String   @db.Uuid
+  toLogId   String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  task    DailyTask    @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  fromLog DailyWorkLog @relation("CarrySource", fields: [fromLogId], references: [id], onDelete: Restrict)
+  toLog   DailyWorkLog @relation("CarryDestination", fields: [toLogId], references: [id], onDelete: Restrict)
+
+  @@unique([taskId, toLogId])
+  @@index([fromLogId])
+  @@index([toLogId])
+}
+
+model ClientCommunication {
+  id             String                 @id @default(uuid()) @db.Uuid
+  projectId      String                 @db.Uuid
+  dailyWorkLogId String?                @db.Uuid
+  recordedById   String                 @db.Uuid
+  direction      CommunicationDirection
+  channel        String                 @db.VarChar(100)
+  summary        String
+  status         CommunicationStatus    @default(NO_ACTION_REQUIRED)
+  occurredAt     DateTime               @db.Timestamptz(3)
+  followUpDate   DateTime?              @db.Date
+  resolvedAt     DateTime?              @db.Timestamptz(3)
+  archivedAt     DateTime?              @db.Timestamptz(3)
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(3)
+
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  dailyWorkLog DailyWorkLog? @relation(fields: [dailyWorkLogId], references: [id], onDelete: Restrict)
+  recordedBy   User          @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([projectId, occurredAt])
+  @@index([status, followUpDate])
+  @@index([dailyWorkLogId])
+  @@index([recordedById])
+}
+
+// A single logical update per workday/kind; retries append delivery attempts.
+// Creation must happen only after an explicit send action, never on preview.
+model DiscordUpdate {
+  id                String            @id @default(uuid()) @db.Uuid
+  dailyWorkLogId    String            @db.Uuid
+  requestedById     String            @db.Uuid
+  kind              DiscordUpdateKind
+  content           String
+  status            DeliveryStatus    @default(PENDING)
+  sentAt            DateTime?         @db.Timestamptz(3)
+  lastAttemptAt     DateTime?         @db.Timestamptz(3)
+  errorCode         String?           @db.VarChar(100)
+  errorMessage      String?
+  uncertainDelivery Boolean           @default(false)
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
+
+  dailyWorkLog DailyWorkLog             @relation(fields: [dailyWorkLogId], references: [id], onDelete: Restrict)
+  requestedBy  User                     @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  attempts     DiscordDeliveryAttempt[]
+
+  @@unique([dailyWorkLogId, kind])
+  @@index([requestedById])
+  @@index([status, createdAt])
+}
+
+model DiscordDeliveryAttempt {
+  id                String         @id @default(uuid()) @db.Uuid
+  discordUpdateId   String         @db.Uuid
+  requestedById     String         @db.Uuid
+  attemptNumber     Int
+  status            DeliveryStatus @default(PENDING)
+  // Snapshot exactly what this attempt tried to deliver; no webhook URLs.
+  content           String
+  startedAt         DateTime       @default(now()) @db.Timestamptz(3)
+  finishedAt        DateTime?      @db.Timestamptz(3)
+  httpStatus        Int?
+  discordMessageId  String?        @db.VarChar(30)
+  errorCode         String?        @db.VarChar(100)
+  errorMessage      String?
+  uncertainDelivery Boolean        @default(false)
+
+  discordUpdate DiscordUpdate @relation(fields: [discordUpdateId], references: [id], onDelete: Restrict)
+  requestedBy   User          @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@unique([discordUpdateId, attemptNumber])
+  @@index([requestedById])
+  @@index([status, startedAt])
+}

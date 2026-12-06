@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+backend/src/generated/
+
+# Secrets (commit placeholder examples only)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Deployment metadata and logs
+.vercel/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
