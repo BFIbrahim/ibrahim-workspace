@@ -10,4 +10,8 @@ export const adminSchema = loginSchema.extend({
   password: z.string().min(15).max(128),
 });
 
+export const adminPasswordResetSchema = loginSchema.pick({ email: true, password: true }).extend({
+  password: z.string().min(15).max(128),
+}).strict();
+
 export type LoginInput = z.infer<typeof loginSchema>;

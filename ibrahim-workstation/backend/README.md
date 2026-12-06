@@ -28,7 +28,17 @@ Both the NestJS runtime and Prisma tooling load `backend/.env`. NestJS will use 
 
 TypeScript compiles decorator metadata so Nest can resolve constructor dependencies. The backend uses native Node ESM (`type: module`), NodeNext resolution and `.js` import specifiers. Prisma generation now emits ESM-compatible import specifiers too; domain models are unchanged. No Nest CLI or new validation library is required.
 
-Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Tests launch a temporary API on an ephemeral port and verify response shape, unknown routes, CORS and invalid configuration. Authentication/authorization and write endpoints are not implemented yet. CORS is a browser response policy, not authorization.
+Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Tests verify authentication/session protections, role checks, dashboard aggregation and timezone boundaries, project validation/query/history/archive workflows, health responses, CORS, configuration, and database migration constraints. Authentication, dashboard reads, and Stage 03 project management are implemented. Developer management/assignments and other write workflows remain future stages. CORS is a browser response policy, not authorization.
+
+`GET /api/dashboard/overview` requires an authenticated session. ADMIN and MANAGER receive workspace totals, recent project updates, recent written developer observations, and their own daily work summary. MEMBER receives only their own daily work summary. The workspace day currently follows `Asia/Dhaka`, matching the initial work-log timezone.
+
+## Stage 03 project management
+
+`ProjectsModule` exposes authenticated `GET/POST /api/projects`, `GET/PATCH /api/projects/:id`, and `POST /api/projects/:id/archive|restore`. Every route requires ADMIN or MANAGER; MEMBER cannot list or inspect projects. Zod schemas reject unknown fields, enforce field limits and date/progress rules, and bound search/filter pagination.
+
+Project edits lock the project row inside a database transaction, update the project, and append actor-attributed `ProjectUpdate` records for status, progress, details, creation, and archive/restore. No-op edits do not create misleading activity entries. Archiving preserves the project and its history; archived projects can be filtered, inspected, and restored. List search covers project/client names, with status, priority, client status, archive-state filters, and stable pagination. Activity history is paginated independently on project details.
+
+The Next.js dashboard provides the project list, filters, create/edit forms, detail/activity view, and archive/restore action. Its allowlisted same-origin proxy forwards only the session cookie, origin and CSRF header; frontend code does not access Prisma. Project assignments are intentionally left for Stage 04, and no placeholder developer records were introduced. No schema changes or migration were required.
 
 ## Schema design
 
@@ -133,4 +143,6 @@ express-session handles signed HttpOnly cookies, with a Prisma-backed store that
 
 Migration 20261206000400_auth_sessions_and_limits adds two protected auth tables and three integrity checks. It is applied through Prisma CLI and migration status was verified. The database now contains 16 application tables (14 management + 2 authentication), plus Prisma metadata. RLS and revoked browser-role privileges protect the auth tables.
 
-All 19 local test results, lint, TypeScript checks and production builds passed. A live development smoke test verified real login, session rotation/persistence, protected identity, logout, closed bootstrap and parallel throttling. Its temporary account/session records were removed. No owner credentials were chosen or fake owner account retained. The actual owner, login UI and protected dashboard remain pending; Stage 02 is not complete.
+At the backend authentication-foundation checkpoint, all 19 auth test results, lint, TypeScript checks and production builds passed. A live development smoke test verified real login, session rotation/persistence, protected identity, logout, closed bootstrap and parallel throttling. Its temporary account/session records were removed. No fake owner account was retained. The frontend login and dashboard integration were subsequently verified with the securely provisioned owner account: login, workspace dashboard data, logout and protected redirect all passed. The temporary `.env.admin` credential file was removed. An owner-selected password rotation then revoked all existing sessions; the new password was verified through login, dashboard access, and logout, and `.env.admin-reset` was removed.
+
+The local-only `auth:reset-admin` command replaces the password only for an existing active ADMIN and transactionally revokes that account's sessions. To use it for a future recovery, supply the new email/password in ignored `backend/.env.admin-reset`, then run `npm.cmd run auth:reset-admin --workspace=@ibrahim/backend -- --confirm-admin-password-reset`. Remove the local file after sign-in is verified. Never put credentials in chat.

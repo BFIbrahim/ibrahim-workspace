@@ -12,11 +12,11 @@ The owner selected NestJS for the backend. This supersedes the original Next.js 
 
 ## Current status - December 6, 2026
 
-Stage 01 is complete. Stage 02 backend authentication foundation is implemented and verified; the actual owner account, login UI and dashboard remain pending. No Git commits, pushes or public deployments have been performed.
+Stages 01–03 are implemented. Stage 03 adds authenticated project creation, editing, search/filter/pagination, details/activity history, and reversible archiving. Project API access is limited to ADMIN and MANAGER; project updates and history are written transactionally. No project fixtures were added to the live database. No Git commits, pushes or public deployments have been performed.
 
 The separate Ibrahim Workstation organization is on the Free plan. Its existing project wibcujrwfzbawiybbarp in ap-northeast-2 was reused. Oxionix and its projects were not modified. No duplicate or paid project was created.
 
-Four Prisma migrations are applied. The database has 14 management models plus AuthSession/AuthThrottle, with 26 custom CHECK constraints, restrictive references and the pending-Discord-attempt index. All tables and migration metadata have RLS enabled; browser-role access is revoked. Temporary verification accounts were removed; the real owner account has not been provisioned.
+Four Prisma migrations are applied. The database has 14 management models plus AuthSession/AuthThrottle, with 26 custom CHECK constraints, restrictive references and the pending-Discord-attempt index. All tables and migration metadata have RLS enabled; browser-role access is revoked. Temporary verification accounts were removed; the owner account is provisioned. A fresh owner-password rotation remains pending before production use.
 
 ## Files to review and learn from
 
@@ -33,7 +33,9 @@ Four Prisma migrations are applied. The database has 14 management models plus A
 | backend/prisma/migrations | Versioned SQL for tables, integrity and API-role isolation |
 | backend/certs | Public Supabase CA certificate and its source documentation |
 | frontend/src/lib/api.ts | Uncached, bounded server-side HTTP calls to NestJS |
-| frontend/src/app/page.tsx | English foundation page with real API/database status |
+| frontend/src/app/login and dashboard | English sign-in and protected dashboard |
+| frontend/src/app/dashboard/projects | Project list, create/edit forms, details, and activity history |
+| backend/src/projects | Project API, transactional changes, and activity recording |
 
 Read backend/README.md for database design and a request-by-request explanation.
 
@@ -72,8 +74,8 @@ The temporary localhost credential form has been stopped. The owner supplied set
 
 ## Verification evidence
 
-- All 19 local test results passed, including credential hashing, session/cookie/CSRF behavior, role checks, expiry, throttling, bootstrap, HTTP behavior and PostgreSQL migrations.
-- Lint, frontend/backend TypeScript checks, Prisma validation/generation and both production builds passed.
+- All 30 backend test results passed, including project validation, filtering/pagination, transactional activity snapshots, status/progress changes, date rules, archive/restore, authentication and role checks.
+- Workspace lint and TypeScript checks passed. The frontend production build passed with the project routes and same-origin project proxy.
 - Real PostgreSQL query over verified TLS passed.
 - Prisma deploy and status confirmed all four migrations applied.
 - Production-mode NestJS startup, database readiness HTTP 200 and a Prisma model query passed.
@@ -81,13 +83,13 @@ The temporary localhost credential form has been stopped. The owner supplied set
 - The full Next.js -> NestJS -> Prisma -> Supabase path rendered verified database status. Temporary smoke-test processes were stopped.
 - Security advisor reports only expected informational RLS-without-policy notices; there are no remaining security ERROR/WARN findings from that check. Browser access is intentionally closed because the application uses NestJS authorization.
 
-The initial dev connection uses the project's administrative database role. Select a restricted trusted backend role and separate migration credentials before production deployment. Authentication API endpoints are implemented; project/developer management endpoints and their object-level business permissions are not implemented yet.
+The initial dev connection uses the project's administrative database role. Select a restricted trusted backend role and separate migration credentials before production deployment. Authentication and project endpoints are implemented; developer management/assignments and other later-stage workflows remain to be built. Project endpoints explicitly restrict both reads and writes to ADMIN/MANAGER.
 
 ## Deployment and next stage
 
 Frontend hosting can remain Vercel. The independent NestJS API needs a separately selected Node.js hosting target. No paid provider has been authorized. Prepare all changes for owner review before Git history operations.
 
-Next within Stage 02: provision the real administrator from securely supplied local credentials, build the English login UI, integrate frontend server-side authentication and protected pages, then build the dashboard/navigation with real queries. The backend foundation is ready for review; the complete Stage 02 is not finished.
+Next stage: Stage 04 developer profiles and project assignments. A fresh owner-password rotation remains pending before production use; the local-only reset procedure is documented in backend/src/auth/README.md. No Git commits, pushes or deployments were performed.
 
 ## Tooling notes
 

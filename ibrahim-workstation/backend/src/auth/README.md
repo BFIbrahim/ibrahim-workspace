@@ -1,6 +1,6 @@
 # Authentication foundation
 
-This module is the authentication authority for Ibrahim Workstation. Next.js will provide the login UI later; it does not own accounts or database sessions. Supabase Authentication is not used.
+This module is the authentication authority for Ibrahim Workstation. The Next.js login UI calls it through a same-origin frontend route handler; Next.js does not own accounts or database sessions. Supabase Authentication is not used.
 
 ## Learn the request flow
 
@@ -49,7 +49,7 @@ SESSION_SECRET is mandatory, with at least 64 characters. A random secret was ge
 
 FRONTEND_ORIGIN must be the exact frontend origin, including port in development. The current local app uses http://localhost:3001. Credentials-enabled CORS allows that origin only; unsafe requests must send that same Origin plus the CSRF header. CORS is not authorization.
 
-TRUST_PROXY_HOPS defaults to 0. Production may use 1 only for a verified fixed proxy topology; never enable blanket trust of forwarded IP/protocol headers. The browser login UI must use credentials: include, retain the rotated CSRF token in memory, and handle 401/403/429 states. Frontend and API need a same-site HTTPS deployment or a reviewed same-origin proxy arrangement because SameSite=Lax does not support arbitrary cross-site cookie hosting. That integration is still pending.
+TRUST_PROXY_HOPS defaults to 0. Production may use 1 only for a verified fixed proxy topology; never enable blanket trust of forwarded IP/protocol headers. The frontend provides an allowlisted same-origin route handler for CSRF, login, current-user, and logout requests. It forwards the session cookie, exact Origin, and CSRF header to NestJS and relays the HttpOnly Set-Cookie response. Login handles 401/403/429 states without exposing session IDs or keeping passwords in browser storage. Deploy the frontend and API so the API is reachable from the frontend server; the browser session remains scoped to the frontend origin.
 
 ## First administrator
 
@@ -59,7 +59,7 @@ There is no public registration or bootstrap endpoint. After owner input is avai
 npm.cmd run auth:bootstrap --workspace=@ibrahim/backend
 ```
 
-The command reads local values, validates and hashes the password, acquires a PostgreSQL advisory transaction lock and refuses creation if any account already exists. It does not overwrite or promote an existing account. Keep real credentials out of chat and remove the temporary local credential file after verifying login. The actual owner account has not been created yet.
+The command reads local values, validates and hashes the password, acquires a PostgreSQL advisory transaction lock and refuses creation if any account already exists. It does not overwrite or promote an existing account. Keep real credentials out of chat and remove the temporary local credential file after verifying login. The owner account is already provisioned; bootstrap is closed.
 
 ## Verification and remaining work
 
@@ -71,4 +71,10 @@ An opt-in development smoke script runs real NestJS/Prisma/PostgreSQL login/sess
 node backend/scripts/auth-smoke.mjs --allow-temporary-user
 ```
 
-Still pending in Stage 02: actual owner provisioning, English login UI, frontend server-side session integration/protected pages, responsive dashboard/navigation and real dashboard queries. Password recovery/change, user administration and production proxy/hosting verification are not implemented by this foundation. No UI or default owner password was generated.
+Stage 02 UI and integration include an English login form, server-side session checks for protected dashboard routes, responsive navigation, and a role-aware dashboard backed by `GET /api/dashboard/overview`. ADMIN/MANAGER see workspace totals and recent records; MEMBER sees only their own daily work summary. Focused tests cover dashboard scoping and Asia/Dhaka workday boundaries. The provisioned owner account's live login, role, dashboard API/page, logout and protected redirect checks passed. A fresh owner-password rotation remains pending before production use. Password recovery/change, user administration, and production proxy/hosting verification are not implemented. No real owner credentials or default password are included.
+
+## Local administrator password rotation
+
+The one-time `auth:reset-admin` CLI reads only the ignored `backend/.env.admin-reset` file, requires `--confirm-admin-password-reset`, updates the password for the matching active ADMIN only, and revokes that account's stored sessions in the same transaction. The new password follows the 15–128 character policy. Use `backend/.env.admin-reset.example` as the template, then run `npm.cmd run auth:reset-admin --workspace=@ibrahim/backend -- --confirm-admin-password-reset`. Delete the local credential file after verifying sign-in. This is an administrative recovery command, not a public API or user-facing password-change feature.
+
+The reset helper and session-revocation behavior are unit-tested, and an earlier local rotation was verified. The owner has requested to defer a fresh rotation until later project work; do not treat the current password as a production credential. Rotate locally before production or sensitive data use. Stage 03 project management is implemented and verified; developer profiles and assignments remain Stage 04.
