@@ -12,5 +12,6 @@ import { AuthMaintenanceService } from "./auth-maintenance.service.js";
     { provide: APP_GUARD, useClass: AuthenticationGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
+  exports: [AuthService],
 })
 export class AuthModule {}

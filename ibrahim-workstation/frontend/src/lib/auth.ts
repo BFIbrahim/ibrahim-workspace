@@ -37,9 +37,10 @@ interface EvaluationSummary {
 }
 
 export type DashboardOverview =
-  | { scope: "personal"; today: TodayWorkSummary | null }
+  | { scope: "personal"; today: TodayWorkSummary | null; timeZone: string }
   | {
       scope: "workspace";
+      timeZone: string;
       metrics: {
         totalProjects: number;
         activeProjects: number;
@@ -110,7 +111,8 @@ function isEvaluation(value: unknown): value is EvaluationSummary {
 }
 
 function isDashboardOverview(value: unknown): value is DashboardOverview {
-  if (!isRecord(value) || !(value.today === null || isTodaySummary(value.today))) return false;
+  if (!isRecord(value) || typeof value.timeZone !== "string" ||
+      !(value.today === null || isTodaySummary(value.today))) return false;
   if (value.scope === "personal") return true;
   if (value.scope !== "workspace" || !isRecord(value.metrics)) return false;
   const metrics = value.metrics;

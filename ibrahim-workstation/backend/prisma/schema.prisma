@@ -100,19 +100,26 @@ model User {
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
-  developer         Developer?
-  createdDevelopers Developer[]              @relation("DeveloperCreator")
-  createdProjects   Project[]                @relation("ProjectCreator")
-  projectUpdates    ProjectUpdate[]
-  assignmentEvents  ProjectAssignmentEvent[]
-  evaluations       DailyEvaluation[]
-  dailyWorkLogs     DailyWorkLog[]
-  communications    ClientCommunication[]
-  discordUpdates    DiscordUpdate[]
-  discordAttempts   DiscordDeliveryAttempt[]
-  sessions          AuthSession[]
+  developer           Developer?
+  createdDevelopers   Developer[]               @relation("DeveloperCreator")
+  createdProjects     Project[]                 @relation("ProjectCreator")
+  projectUpdates      ProjectUpdate[]
+  assignmentEvents    ProjectAssignmentEvent[]
+  evaluations         DailyEvaluation[]
+  evaluationRevisions DailyEvaluationRevision[] @relation("EvaluationRevisionActor")
+  dailyWorkLogs       DailyWorkLog[]
+  communications      ClientCommunication[]
+  discordUpdates      DiscordUpdate[]
+  discordAttempts     DiscordDeliveryAttempt[]
+  sessions            AuthSession[]
 
   @@index([isActive, role])
+}
+
+model WorkspaceSettings {
+  id        Int      @id @default(1)
+  timeZone  String   @default("Asia/Dhaka") @db.VarChar(100)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
 // Ephemeral authentication state; store only a hash of the opaque session ID.
@@ -163,24 +170,25 @@ model Developer {
 }
 
 model Project {
-  id            String        @id @default(uuid()) @db.Uuid
-  createdById   String        @db.Uuid
-  name          String        @db.VarChar(200)
-  clientName    String        @db.VarChar(200)
-  websiteUrl    String?       @db.VarChar(2048)
-  description   String?
-  status        ProjectStatus @default(NOT_STARTED)
-  priority      Priority      @default(MEDIUM)
-  startDate     DateTime?     @db.Date
-  deadline      DateTime?     @db.Date
-  progress      Int           @default(0)
-  lastUpdateAt  DateTime      @default(now()) @db.Timestamptz(3)
-  nextAction    String?
-  clientStatus  ClientStatus  @default(NO_ACTION_REQUIRED)
-  internalNotes String?
-  archivedAt    DateTime?     @db.Timestamptz(3)
-  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  id                           String        @id @default(uuid()) @db.Uuid
+  createdById                  String        @db.Uuid
+  name                         String        @db.VarChar(200)
+  clientName                   String        @db.VarChar(200)
+  websiteUrl                   String?       @db.VarChar(2048)
+  description                  String?
+  status                       ProjectStatus @default(NOT_STARTED)
+  priority                     Priority      @default(MEDIUM)
+  startDate                    DateTime?     @db.Date
+  deadline                     DateTime?     @db.Date
+  progress                     Int           @default(0)
+  lastUpdateAt                 DateTime      @default(now()) @db.Timestamptz(3)
+  nextAction                   String?
+  clientStatus                 ClientStatus  @default(NO_ACTION_REQUIRED)
+  internalNotes                String?
+  excludeFromDeveloperFeedback Boolean       @default(false)
+  archivedAt                   DateTime?     @db.Timestamptz(3)
+  createdAt                    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime      @updatedAt @db.Timestamptz(3)
 
   createdBy      User                  @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
   assignments    ProjectAssignment[]
@@ -270,14 +278,30 @@ model DailyEvaluation {
   createdAt            DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
 
-  developer Developer @relation(fields: [developerId], references: [id], onDelete: Restrict)
-  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  evaluator User      @relation(fields: [evaluatorId], references: [id], onDelete: Restrict)
+  developer Developer                 @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  project   Project?                  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  evaluator User                      @relation(fields: [evaluatorId], references: [id], onDelete: Restrict)
+  revisions DailyEvaluationRevision[]
 
   // Multiple observations on the same day are permitted.
   @@index([developerId, evaluationDate])
   @@index([projectId, evaluationDate])
   @@index([evaluatorId, evaluationDate])
+}
+
+model DailyEvaluationRevision {
+  id             String   @id @default(uuid()) @db.Uuid
+  evaluationId   String   @db.Uuid
+  revisionNumber Int
+  changedById    String   @db.Uuid
+  snapshot       Json     @db.JsonB
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  evaluation DailyEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  changedBy  User            @relation("EvaluationRevisionActor", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@unique([evaluationId, revisionNumber])
+  @@index([changedById, createdAt])
 }
 
 model DailyWorkLog {

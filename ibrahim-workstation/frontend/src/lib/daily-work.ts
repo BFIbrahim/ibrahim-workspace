@@ -121,11 +121,12 @@ function isDailyWorkData(value: unknown): value is DailyWorkData {
     value.carryForwardCandidates.every(isCarryForwardCandidate);
 }
 
-async function requestDailyWork(date: string): Promise<DailyWorkResult> {
+async function requestDailyWork(date?: string): Promise<DailyWorkResult> {
   try {
     const cookie = (await cookies()).get("iw.sid");
     const baseUrl = (process.env.API_BASE_URL ?? "http://localhost:4000/api").replace(/\/$/, "");
-    const response = await fetch(`${baseUrl}/daily-work?date=${encodeURIComponent(date)}`, {
+    const query = date ? `?date=${encodeURIComponent(date)}` : "";
+    const response = await fetch(`${baseUrl}/daily-work${query}`, {
       headers: cookie ? { cookie: `${cookie.name}=${cookie.value}` } : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
@@ -140,6 +141,6 @@ async function requestDailyWork(date: string): Promise<DailyWorkResult> {
   }
 }
 
-export function getDailyWork(date: string) {
+export function getDailyWork(date?: string) {
   return requestDailyWork(date);
 }

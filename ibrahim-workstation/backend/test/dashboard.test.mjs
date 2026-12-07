@@ -27,7 +27,7 @@ test("member dashboard returns only that member's daily work summary", async () 
       project: { count: async () => assert.fail("Member dashboard must not query workspace projects.") },
     },
   };
-  const dashboard = new DashboardService(prisma);
+  const dashboard = new DashboardService(prisma, { workspaceTimeZone: async () => "Asia/Dhaka" });
   assert.deepEqual(await dashboard.getOverview({
     id: "member-id",
     name: "Member",
@@ -35,6 +35,7 @@ test("member dashboard returns only that member's daily work summary", async () 
     role: "MEMBER",
   }), {
     scope: "personal",
+    timeZone: "Asia/Dhaka",
     today: {
       status: "OPEN",
       workPlan: "Prepare the weekly report",
@@ -57,7 +58,7 @@ test("admin dashboard combines real workspace totals with recent records", async
       dailyEvaluation: { findMany: async () => [{ id: "evaluation-id", developer: { name: "Alex" } }] },
     },
   };
-  const dashboard = new DashboardService(prisma);
+  const dashboard = new DashboardService(prisma, { workspaceTimeZone: async () => "Asia/Dhaka" });
   assert.deepEqual(await dashboard.getOverview({
     id: "admin-id",
     name: "Admin",
@@ -65,6 +66,7 @@ test("admin dashboard combines real workspace totals with recent records", async
     role: "ADMIN",
   }), {
     scope: "workspace",
+    timeZone: "Asia/Dhaka",
     metrics: {
       totalProjects: 4,
       activeProjects: 3,

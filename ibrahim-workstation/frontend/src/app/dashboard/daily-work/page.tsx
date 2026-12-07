@@ -3,21 +3,6 @@ import { redirect } from "next/navigation";
 import { DailyWorkPlanner } from "@/components/daily-work-planner";
 import { getDailyWork } from "@/lib/daily-work";
 
-function workspaceDate() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Dhaka",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value;
-  const year = value("year");
-  const month = value("month");
-  const day = value("day");
-  if (!year || !month || !day) throw new Error("Could not determine today's work date.");
-  return `${year}-${month}-${day}`;
-}
-
 function isValidDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -30,7 +15,7 @@ export default async function DailyWorkPage({
   searchParams: Promise<{ date?: string }>;
 }) {
   const query = await searchParams;
-  const selectedDate = query.date && isValidDate(query.date) ? query.date : workspaceDate();
+  const selectedDate = query.date && isValidDate(query.date) ? query.date : undefined;
   const result = await getDailyWork(selectedDate);
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") {

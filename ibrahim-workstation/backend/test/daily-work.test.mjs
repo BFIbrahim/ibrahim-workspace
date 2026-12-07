@@ -99,7 +99,7 @@ function makeServiceHarness(options = {}) {
     findCarryForwardCandidates: async () => [],
   };
   return {
-    service: new DailyWorkService(prisma, repository),
+    service: new DailyWorkService(prisma, repository, { workspaceTimeZone: async () => "Asia/Dhaka" }),
     get log() { return log; },
     task,
     taskUpdates,

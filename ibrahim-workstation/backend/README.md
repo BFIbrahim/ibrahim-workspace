@@ -13,7 +13,7 @@ NestJS uses its Express adapter to serve HTTP requests. It is a separate process
 
 `src/main.ts` loads environment configuration and starts the API on port 4000 by default. `src/app.ts` creates the Nest application, adds the `/api` prefix and restricts browser CORS to `FRONTEND_ORIGIN`. `src/app.module.ts` registers modules. The `health` module demonstrates controller/service dependency injection through `GET /api/health`. This is process liveness only, not database readiness. No environment values or credentials are returned.
 
-Prisma 7 tooling and its PostgreSQL driver dependencies are configured. The schema contains 14 domain/support models and Prisma Client has been generated locally. The NestJS Prisma provider and two initial migrations are now implemented and locally tested. Live connection, verified TLS, three applied migrations and runtime readiness have now passed; see the completion record below.
+Prisma 7 tooling and its PostgreSQL driver dependencies are configured. The current schema contains 16 domain/support models and two authentication models; Prisma Client has been generated locally. The development database has 15 management tables plus two authentication tables. The new workspace-settings migration is present but still needs to be applied. The NestJS Prisma provider, verified TLS, and runtime readiness have passed; see the completion records below.
 
 Both the NestJS runtime and Prisma tooling load `backend/.env`. NestJS will use pooled `DATABASE_URL`; Prisma migrations use `DIRECT_URL`. Next.js receives only the backend `API_BASE_URL`, not database credentials. No `server-only` imports are needed in NestJS because this package is no longer imported by Next.js. An ESLint rule prevents frontend imports of backend source.
 
@@ -28,9 +28,23 @@ Both the NestJS runtime and Prisma tooling load `backend/.env`. NestJS will use 
 
 TypeScript compiles decorator metadata so Nest can resolve constructor dependencies. The backend uses native Node ESM (`type: module`), NodeNext resolution and `.js` import specifiers. Prisma generation now emits ESM-compatible import specifiers too; domain models are unchanged. No Nest CLI or new validation library is required.
 
-Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Tests verify authentication/session protections, role checks, dashboard aggregation and timezone boundaries, project validation/query/history/archive workflows, developer lifecycle and allocations, health responses, CORS, configuration, and database migration constraints. Authentication, dashboard reads, Stage 03 project management, and Stage 04 developer allocation are implemented. Daily work, evaluations, reports, and other write workflows remain future stages. CORS is a browser response policy, not authorization.
+Run `npm.cmd run test:backend` from the root for Node's built-in test runner. Tests verify authentication/session protections, Settings account controls, role checks, dashboard aggregation and timezone boundaries, project validation/query/history/archive workflows, developer lifecycle and allocations, personal daily work, dated performance evidence and corrections, Discord delivery/reconciliation, reports, health responses, CORS, configuration, and database migration constraints. Authentication, dashboard reads, Stages 03–07, and the Stage 05 performance implementation are in place. CORS is a browser response policy, not authorization.
 
-`GET /api/dashboard/overview` requires an authenticated session. ADMIN and MANAGER receive workspace totals, recent project updates, recent written developer observations, and their own daily work summary. MEMBER receives only their own daily work summary. The workspace day currently follows `Asia/Dhaka`, matching the initial work-log timezone.
+`GET /api/dashboard/overview` requires an authenticated session. ADMIN and MANAGER receive workspace totals, recent project updates, recent written developer observations, and their own daily work summary. MEMBER receives only their own daily work summary. The initial workspace timezone is `Asia/Dhaka`; ADMIN can change it in Settings. Current work dates, assignment evidence, and report timestamp ranges use the configured timezone. Existing daily logs retain their saved dates and timezone.
+
+## Settings and account administration
+
+`SettingsModule` provides authenticated profile reads/updates, self-service password changes, workspace timezone settings, and ADMIN-only account listing, creation, role/access updates, and password resets. Profile fields expose no password hashes. Passwords require 15–128 characters; self-service changes verify the current password and keep only the current session, while administrative resets revoke all sessions for the target account. Password operations are rate-limited. The last active administrator cannot be demoted or deactivated, and an administrator cannot lock out their own account.
+
+The workspace timezone is stored in the singleton `WorkspaceSettings` row, defaults to `Asia/Dhaka`, and is validated as an IANA timezone. Its effects are applied to new workday boundaries and report queries; existing records are not rewritten. Migration `20261207000100_workspace_settings` creates and seeds the row with RLS enabled and browser-role access revoked. Apply the migration with `npm.cmd run db:migrate:deploy --workspace=@ibrahim/backend` before using the Settings APIs against a database.
+
+## Stage 07 Discord Updates
+
+`DiscordUpdatesModule` exposes authenticated `GET /api/discord-updates?date=YYYY-MM-DD`, `POST /api/discord-updates`, and `POST /api/discord-updates/:id/reconcile`. Every query is scoped to the signed-in user's daily work log. GET returns editable start/end previews and saved attempt history without inserting delivery records. POST sends only after the user reviews and confirms the exact content in the dashboard. End-of-day updates require an ended work log. Mention parsing is disabled, content is limited to Discord's 2,000-character limit, and webhook requests are restricted to HTTPS Discord webhook URLs with redirects disabled.
+
+Set a separate `DISCORD_WEBHOOK_URL_<USER_ID_WITHOUT_DASHES>` only in ignored `backend/.env` or the hosting secret store for each account. The updates page displays the variable name for the signed-in user; use that user's application UUID without hyphens. Configuration is optional at startup; without a valid per-user URL, previews/history remain available and sending is disabled. Never log, return, commit, or paste webhook URLs. Delivery attempts snapshot the exact content and are transactionally claimed per workday/kind. Definite failures may be explicitly retried; uncertain outcomes block retries until the user checks Discord and confirms delivered/not delivered. A stale pending claim also requires that reconciliation. The app does not send planner updates automatically and does not claim exactly-once delivery from the external webhook.
+
+Verification mocks the webhook HTTP transport and does not post a live message. Focused tests cover URL allowlisting, preview-without-write behavior, mention suppression, exact content snapshots, pending claims, retry gating, and reconciliation outcomes.
 
 ## Stage 03 project management
 
@@ -53,12 +67,14 @@ Focused developer and project tests cover validation, role denial, lifecycle rul
 | Model | Purpose |
 | --- | --- |
 | User | Application account, hashed password, role, active/archive state |
+| WorkspaceSettings | Singleton workspace timezone preference |
 | Developer | Managed developer profile with an optional account link |
 | Project | Client, scope, dates, status, priority, progress, next action, notes |
 | ProjectAssignment | Unique project/developer pair and current assignment state |
 | ProjectAssignmentEvent | Actor and timestamp for every assignment/unassignment |
 | ProjectUpdate | Project creation, changes, status/progress transitions, archival events |
-| DailyEvaluation | Dated written observations, optional project, optional human rating |
+| DailyEvaluation | Dated written observations, optional project, optional manual human rating |
+| DailyEvaluationRevision | Prior evaluation snapshots with revision number and correcting actor |
 | DailyWorkLog | User's daily plan, start/end timestamps, notes, end-of-day summary |
 | DailyWorkProject | Projects explicitly included in a daily work plan |
 | DailyTask | Original workday, task state, optional project/developer, notes and completion |
@@ -67,7 +83,7 @@ Focused developer and project tests cover validation, role denial, lifecycle rul
 | DiscordUpdate | One logical start/end update per workday, content and delivery state |
 | DiscordDeliveryAttempt | Content snapshot, actor, result, timing and errors for each retry |
 
-The four supporting models preserve assignment history, daily planned projects, task carry-forward provenance, and retry attempts. They are persistence structures, not implemented module workflows.
+Supporting models preserve assignment history, daily planned projects, task carry-forward provenance, correction snapshots, and retry attempts.
 
 ### Rules represented in the schema
 
@@ -77,22 +93,18 @@ The four supporting models preserve assignment history, daily planned projects, 
 - One daily work log per user/calendar date. Calendar dates use PostgreSQL DATE; instants use TIMESTAMPTZ. A work log records its IANA timezone, initially Asia/Dhaka.
 - Unique project/developer assignments are reactivated rather than inserted again. Append assignment events transactionally so monthly reporting can reconstruct periods of assignment.
 - Project status/progress changes include previous/new values in append-only project updates. Creation must include the initial snapshot; archive/restore events preserve their timeline. Services must update the project and its event in one transaction.
-- Multiple evaluations per developer/day are allowed. Written observations are primary; rating is optional and manually entered. The proposed rating scale is 1–5 and must be reflected consistently in later validation/UI. There is no computed score.
+- Multiple evaluations per developer/day are allowed. Written observations are primary; rating is optional and manually entered on a 1–5 scale. Corrections transactionally snapshot the complete prior evaluation with its revision number and correcting actor. No computed score is produced.
 - Tasks stay attached to the original daily work log. Carry-forward adds a unique task/destination link; views combine original tasks and carried tasks. Ending a workday must never delete or automatically complete its tasks.
 - One logical Discord update per work log and kind, with unique numbered attempts. Preview must not insert a send record. Preserve exact attempt content, use transactional claims for sending, and block automatic resend when delivery is uncertain. Database uniqueness alone cannot guarantee exactly-once delivery to an external webhook.
 - No webhook URL, access token, or plaintext password field is stored. Sanitized errors must never contain secrets or full provider response dumps.
 
-### Required follow-up before applying the initial migration
+### Integrity and remaining workflow work
 
-Prisma schema validation checks schema structure, not database behavior. The following rules require reviewed custom SQL constraints/indexes or transactional application validation and are not yet enforced by the current schema alone:
+The applied migrations enforce the documented numeric/date/state CHECK constraints, restrictive references, RLS and browser-role privilege revocation, and the pending-Discord-attempt index. The latest workspace-settings migration is tested offline but has not yet been applied to the development database. Services enforce authorization and transactional ownership/eligibility rules. Prisma schema validation alone is not a substitute for these database and service tests.
 
-1. SQL CHECK constraints: progress/previousProgress/newProgress between 0 and 100, optional rating between 1 and 5, deadline not before start date, end time not before start time, positive attempt numbers, valid HTTP status range, and different carry-forward source/destination.
-2. State consistency: completion timestamps match completed tasks, ended logs have an end time, sent updates have a sent time, and finished attempts have consistent delivery outcomes.
-3. Transactional checks: actor permissions, active developer/project eligibility, carry-forward owner matching and chronological order, source membership, incomplete-task eligibility, and append-only history. Validate text, URLs, IANA timezones, normalized account emails, and dates with Zod at server entry points.
-4. Discord concurrency: enforce at most one active attempt per update using a reviewed partial unique index and atomic claim logic. Persist uncertain outcomes and require explicit reconciliation before a resend.
-5. Decide evaluation correction/revision behavior during the performance module so edits do not silently destroy observations. Historical reports must use assignment/project events and actual completion times rather than current state alone.
+The Stage 05 migration adds project feedback opt-out and immutable evaluation revision snapshots. It passed the offline PGlite migration suite and was applied to the development database through Prisma CLI; migration status is up to date. The connected development schema was verified with read-only Prisma queries.
 
-No extra dependencies or database access were required for this schema step. Run `npm.cmd run db:format`, `npm.cmd run db:validate`, and `npm.cmd run db:generate` from the root. Generation writes ignored TypeScript files locally; it does not connect to PostgreSQL. Re-run generation after schema changes and before type checks on a fresh checkout.
+Remaining implementation includes the client-communication workflow and monthly PDF archive/backup. The existing Discord schema and delivery constraints support the implemented preview/send/retry/reconciliation flow without a schema migration. Re-run `npm.cmd run db:format`, `npm.cmd run db:validate`, and `npm.cmd run db:generate` after schema changes; generation writes ignored files and does not connect to PostgreSQL.
 
 Verification on December 5, 2026: schema formatting/validation, Prisma Client generation, lint, frontend/backend type checks, and production build passed. An offline Prisma migration diff was inspected: 14 tables, 28 ON DELETE RESTRICT foreign keys, and the key assignment/workday/carry-forward/delivery uniqueness indexes were present. The temporary SQL inspection artifact was removed. No SQL was executed against a database; live constraint/concurrency tests remain pending until the migration step.
 
@@ -104,7 +116,7 @@ This update supersedes the earlier pending status for the provider and custom SQ
 - `GET /api/health` checks process liveness. `GET /api/health/ready` executes SELECT 1 through Prisma and returns 503 with a sanitized message when the database is unavailable. It checks connectivity, not complete migration/schema readiness.
 - Development/test mode warns and permits an unconfigured database. Production requires DATABASE_URL. A configured invalid/unreachable database fails startup. Hosting must set NODE_ENV=production.
 - `prisma/migrations/20261206000100_initial_schema/migration.sql` creates the Prisma schema. `20261206000200_integrity_and_api_isolation/migration.sql` adds CHECK constraints for progress/rating/dates/state consistency, a one-pending-Discord-attempt partial unique index, RLS and browser API-role table privilege revocation.
-- The second migration implements items 1, 2 and the partial index in item 4 of the follow-up list above. Transactional authorization, carry-forward ownership/order, append-only services, evaluation revisions and actual Discord retry/reconciliation logic remain future module work.
+- The second migration implements the integrity constraints and partial index described above. Transactional authorization, carry-forward ownership/order, evaluation revisions, and Discord delivery claims/reconciliation are implemented in their feature modules.
 - RLS has no browser-facing policies. A trusted backend DB role with appropriate privileges must be used; anon/authenticated browser roles must never query internal tables. Disable the unused Supabase Data API during project setup where supported.
 
 Migration application: first inspect the intended empty development project and its migration history, then configure DIRECT_URL securely. Use the root db:migrate:deploy and db:migrate:status scripts. Never edit an applied migration. Do not apply the same SQL independently through Supabase and Prisma, which would create competing migration histories. Avoid db push for versioned changes.
@@ -141,7 +153,7 @@ Real pg connectivity, NestJS production-mode startup, readiness HTTP 200, and Pr
 
 All 10 local test results, lint, TypeScript checks, schema validation/generation and production builds passed. Temporary smoke-test processes were stopped. Stage 01 is complete and ready for owner review; authentication remains Stage 02. No commits, pushes or public deployments were performed.
 
-Current development credentials use the administrative postgres role. Before production, introduce a suitably restricted trusted runtime role and separate migration credentials. Browser roles must remain unable to access internal tables. Transactional authorization, carry-forward ownership/order, append-only business services, evaluation revision behavior and Discord retry/reconciliation remain module implementation work; the database foundation alone does not implement them.
+Current development credentials use the administrative postgres role. Before production, introduce a suitably restricted trusted runtime role and separate migration credentials. Browser roles must remain unable to access internal tables. The database foundation provides constraints only; application services enforce transactional authorization, carry-forward ownership/order, evaluation revision behavior, and Discord retry/reconciliation.
 
 ## Stage 02 backend authentication foundation - December 6, 2026
 
@@ -154,3 +166,13 @@ Migration 20261206000400_auth_sessions_and_limits adds two protected auth tables
 At the backend authentication-foundation checkpoint, all 19 auth test results, lint, TypeScript checks and production builds passed. A live development smoke test verified real login, session rotation/persistence, protected identity, logout, closed bootstrap and parallel throttling. Its temporary account/session records were removed. No fake owner account was retained. The frontend login and dashboard integration were subsequently verified with the securely provisioned owner account: login, workspace dashboard data, logout and protected redirect all passed. The temporary `.env.admin` credential file was removed. An owner-selected password rotation then revoked all existing sessions; the new password was verified through login, dashboard access, and logout, and `.env.admin-reset` was removed.
 
 The local-only `auth:reset-admin` command replaces the password only for an existing active ADMIN and transactionally revokes that account's sessions. To use it for a future recovery, supply the new email/password in ignored `backend/.env.admin-reset`, then run `npm.cmd run auth:reset-admin --workspace=@ibrahim/backend -- --confirm-admin-password-reset`. Remove the local file after sign-in is verified. Never put credentials in chat.
+
+## Stage 05 developer performance
+
+The ADMIN/MANAGER-only `PerformanceModule` provides monthly evaluation listing and filters, date-specific eligible-work options, evaluation creation/correction, and correction-history reads. Eligible evidence comes from assignment events on the selected Asia/Dhaka workday or a developer-linked task on that exact date; current allocation by itself is not evidence. Projects can opt out of developer feedback. Opted-out work is excluded from choices and monthly results.
+
+Evaluations use written observations as the primary record and an optional manually entered 1–5 rating; no score is computed. A changed evaluation stores the complete prior snapshot, revision number and correcting actor before update. Updates acquire project then developer row locks in the same order used by project assignment changes.
+
+The frontend includes the protected Performance page and an allowlisted same-origin API proxy. Project create/edit/detail surfaces expose the opt-out. The offline migration suite verifies the new field default, revision constraints and RLS; focused tests cover roles, evidence, feedback opt-out, manual ratings, correction snapshots, month/developer filters and future-date rejection.
+
+Verification on December 6, 2026: all 50 backend test results, lint, frontend/backend TypeScript checks, Prisma schema validation/generation, and the production build passed. All five migrations are applied to the development database; read-only checks of the project opt-out field and revision table passed, as did local API readiness (HTTP 200). The shared browser was signed out, so an authenticated UI walkthrough remains pending. No evaluation records, commits, pushes or public deployments were created.

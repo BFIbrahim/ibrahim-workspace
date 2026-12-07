@@ -24,6 +24,7 @@ export const projectCreateSchema = z.object({
   nextAction: optionalText(2000).optional(),
   clientStatus: z.enum(clientStatuses).default("NO_ACTION_REQUIRED"),
   internalNotes: optionalText(10000).optional(),
+  excludeFromDeveloperFeedback: z.boolean().default(false),
 }).strict().superRefine((project, context) => {
   if (project.startDate && project.deadline && project.deadline < project.startDate) {
     context.addIssue({ code: "custom", path: ["deadline"], message: "Deadline cannot be before the start date." });
@@ -43,6 +44,7 @@ export const projectUpdateSchema = z.object({
   nextAction: optionalText(2000).optional(),
   clientStatus: z.enum(clientStatuses).optional(),
   internalNotes: optionalText(10000).optional(),
+  excludeFromDeveloperFeedback: z.boolean().optional(),
 }).strict().refine(project => Object.keys(project).length > 0, "Provide at least one project field to update.");
 
 export const projectListQuerySchema = z.object({

@@ -57,6 +57,7 @@ export function ProjectForm({ project }: { project?: Project }) {
       nextAction: nullableValue(formData, "nextAction"),
       clientStatus: value(formData, "clientStatus"),
       internalNotes: nullableValue(formData, "internalNotes"),
+      excludeFromDeveloperFeedback: formData.get("excludeFromDeveloperFeedback") === "on",
     };
 
     try {
@@ -142,6 +143,14 @@ export function ProjectForm({ project }: { project?: Project }) {
         <div className="sm:col-span-2">
           <label className={labelClass} htmlFor="internal-notes">Internal notes</label>
           <textarea className={fieldClass} defaultValue={project?.internalNotes ?? ""} id="internal-notes" maxLength={10000} name="internalNotes" rows={4} />
+        </div>
+        <div className="sm:col-span-2 rounded-lg border p-4">
+          <label className="flex items-start gap-3 text-sm font-medium" htmlFor="exclude-feedback">
+            <input className="mt-0.5 size-4 accent-primary" defaultChecked={project?.excludeFromDeveloperFeedback ?? false} id="exclude-feedback" name="excludeFromDeveloperFeedback" type="checkbox" />
+            <span>Exclude this project from developer performance feedback and reports
+              <span className="mt-1 block text-xs font-normal leading-5 text-muted-foreground">When enabled, evaluations for this project cannot be added and existing evaluations are hidden from performance views.</span>
+            </span>
+          </label>
         </div>
       </section>
       {error && <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}

@@ -2,15 +2,20 @@ import { Injectable } from "@nestjs/common";
 import type { AuthUser } from "../auth/auth.types.js";
 import { getWorkspaceWorkDate } from "../lib/workspace-date.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { SettingsService } from "../settings/settings.service.js";
 
 export { getWorkspaceWorkDate, WORKSPACE_TIME_ZONE } from "../lib/workspace-date.js";
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   async getOverview(user: AuthUser) {
-    const today = getWorkspaceWorkDate();
+    const timeZone = await this.settings.workspaceTimeZone();
+    const today = getWorkspaceWorkDate(new Date(), timeZone);
     const todayWorkLog = await this.prisma.client.dailyWorkLog.findFirst({
       where: { userId: user.id, workDate: today },
       select: {
@@ -42,7 +47,7 @@ export class DashboardService {
       : null;
 
     if (user.role === "MEMBER") {
-      return { scope: "personal" as const, today: todaySummary };
+      return { scope: "personal" as const, today: todaySummary, timeZone };
     }
 
     const [
@@ -98,6 +103,7 @@ export class DashboardService {
 
     return {
       scope: "workspace" as const,
+      timeZone,
       metrics: {
         totalProjects,
         activeProjects,

@@ -20,11 +20,11 @@ function isDeveloperOptionResult(value: unknown): value is { items: DeveloperOpt
     "total" in value && typeof value.total === "number";
 }
 
-function dateLabel(value: string) {
+function dateLabel(value: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "Asia/Dhaka",
+    timeZone,
   }).format(new Date(value));
 }
 
@@ -35,6 +35,7 @@ export function ProjectAssignments({
   developers,
   developerCount,
   developerListAvailable,
+  timeZone,
 }: {
   projectId: string;
   archived: boolean;
@@ -42,6 +43,7 @@ export function ProjectAssignments({
   developers: DeveloperListItem[];
   developerCount: number;
   developerListAvailable: boolean;
+  timeZone: string;
 }) {
   const router = useRouter();
   const [selectedDeveloper, setSelectedDeveloper] = useState("");
@@ -178,7 +180,7 @@ export function ProjectAssignments({
             {assignments.history.items.map(item => (
               <li className="py-3 first:pt-1 last:pb-1" key={item.id}>
                 <p className="text-sm"><span className="font-medium">{item.assignment.developer.name}</span> {item.kind === "ASSIGNED" ? "assigned" : "unassigned"}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{item.actor.name} · {dateLabel(item.occurredAt)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{item.actor.name} · {dateLabel(item.occurredAt, timeZone)}</p>
               </li>
             ))}
           </ol>

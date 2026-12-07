@@ -1,8 +1,8 @@
 export const WORKSPACE_TIME_ZONE = "Asia/Dhaka";
 
-export function getWorkspaceWorkDate(now = new Date()) {
+export function getWorkspaceWorkDate(now = new Date(), timeZone = WORKSPACE_TIME_ZONE) {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: WORKSPACE_TIME_ZONE,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

@@ -28,6 +28,7 @@ function makeProject(overrides = {}) {
     nextAction: null,
     clientStatus: "NO_ACTION_REQUIRED",
     internalNotes: null,
+    excludeFromDeveloperFeedback: false,
     archivedAt: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -84,6 +85,7 @@ test("project input is strict and validates progress and date boundaries", () =>
   assert.equal(valid.success, true);
   assert.ok(valid.data.startDate instanceof Date);
   assert.equal(valid.data.progress, 0);
+  assert.equal(valid.data.excludeFromDeveloperFeedback, false);
 
   assert.equal(projectCreateSchema.safeParse({
     name: "Website refresh",
@@ -106,6 +108,7 @@ test("project input is strict and validates progress and date boundaries", () =>
     clientName: "Example Client",
     websiteUrl: "ftp://example.invalid",
   }).success, false);
+  assert.equal(projectUpdateSchema.safeParse({ excludeFromDeveloperFeedback: "true" }).success, false);
   assert.equal(projectUpdateSchema.safeParse({}).success, false);
 });
 
@@ -169,11 +172,13 @@ test("updates persist status, progress, and details with attributable history", 
     status: "IN_PROGRESS",
     progress: 35,
     nextAction: "Confirm the homepage design",
+    excludeFromDeveloperFeedback: true,
   });
   const updated = await service.update(projectId, input, actorId);
 
   assert.equal(updated.status, "IN_PROGRESS");
   assert.equal(updated.progress, 35);
+  assert.equal(updated.excludeFromDeveloperFeedback, true);
   assert.ok(updated.lastUpdateAt instanceof Date);
   assert.deepEqual(events.map(event => event.kind), ["STATUS_CHANGED", "PROGRESS_CHANGED", "DETAILS_CHANGED"]);
   assert.equal(events[0].previousStatus, "NOT_STARTED");

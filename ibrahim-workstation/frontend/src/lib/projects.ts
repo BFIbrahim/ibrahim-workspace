@@ -16,6 +16,7 @@ export interface Project {
   nextAction: string | null;
   clientStatus: string;
   internalNotes: string | null;
+  excludeFromDeveloperFeedback: boolean;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -105,6 +106,7 @@ function isProject(value: unknown): value is Project {
     isTextOrNull(value.nextAction) &&
     typeof value.clientStatus === "string" &&
     isTextOrNull(value.internalNotes) &&
+    typeof value.excludeFromDeveloperFeedback === "boolean" &&
     isTextOrNull(value.archivedAt) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string" &&

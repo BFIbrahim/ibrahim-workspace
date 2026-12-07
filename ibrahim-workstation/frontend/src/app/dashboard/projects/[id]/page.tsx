@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Pencil, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowUpRight, Pencil, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProjectArchiveAction } from "@/components/project-archive-action";
@@ -6,14 +6,16 @@ import { ProjectAssignments } from "@/components/project-assignments";
 import { getDevelopers, getProjectAssignments } from "@/lib/developers";
 import type { ProjectDataResult, ProjectDetailData } from "@/lib/projects";
 import { getProject } from "@/lib/projects";
+import { getWorkspaceTimeZone } from "@/lib/workspace-settings";
 
 function humanize(value: string) {
   return value.toLowerCase().replaceAll("_", " ");
 }
 
-function dateLabel(value: string | null) {
+function dateLabel(value: string | null, timeZone: string) {
   if (!value) return "Not set";
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" })
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: dateOnly ? "UTC" : timeZone })
     .format(new Date(value.length === 10 ? `${value}T00:00:00.000Z` : value));
 }
 
@@ -52,6 +54,8 @@ export default async function ProjectDetailPage({
   const historyPage = Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 1000 ? parsedPage : 1;
   const result = await getProject(id, historyPage);
   if (result.kind !== "ok") return loadFailure(result);
+  const timeZone = await getWorkspaceTimeZone();
+  if (!timeZone) return <section className="rounded-xl border border-amber-200 bg-amber-50 p-6" role="alert"><AlertCircle aria-hidden="true" className="size-5 text-amber-700" /><h1 className="mt-3 font-semibold text-amber-950">Workspace timezone is unavailable</h1><p className="mt-2 text-sm text-amber-900">Please check the settings service and try again.</p></section>;
   const { project, history } = result.data;
   const parsedAssignmentPage = Number(query.assignmentPage ?? "1");
   const assignmentPage = Number.isInteger(parsedAssignmentPage) && parsedAssignmentPage >= 1 && parsedAssignmentPage <= 1000 ? parsedAssignmentPage : 1;
@@ -90,8 +94,8 @@ export default async function ProjectDetailPage({
           {[
             ["Priority", humanize(project.priority)],
             ["Client status", humanize(project.clientStatus)],
-            ["Start date", dateLabel(project.startDate)],
-            ["Deadline", dateLabel(project.deadline)],
+            ["Start date", dateLabel(project.startDate, timeZone)],
+            ["Deadline", dateLabel(project.deadline, timeZone)],
           ].map(([label, value]) => <div className="rounded-lg bg-muted/60 p-4" key={label}><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1.5 text-sm font-semibold capitalize">{value}</p></div>)}
         </div>
         <div className="mt-5">
@@ -102,10 +106,11 @@ export default async function ProjectDetailPage({
           <div><h2 className="text-sm font-semibold">Description</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{project.description || "No description added."}</p></div>
           <div><h2 className="text-sm font-semibold">Next action</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{project.nextAction || "No next action set."}</p></div>
           <div><h2 className="text-sm font-semibold">Internal notes</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{project.internalNotes || "No internal notes."}</p></div>
+          <div><h2 className="text-sm font-semibold">Developer feedback</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{project.excludeFromDeveloperFeedback ? "Excluded from evaluations and performance reports." : "Eligible for developer evaluations and performance reports."}</p></div>
           <div className="text-xs leading-5 text-muted-foreground">
-            <p>Created by {project.createdBy.name} · {dateLabel(project.createdAt)}</p>
-            <p className="mt-1">Last updated {dateLabel(project.lastUpdateAt)}</p>
-            {project.archivedAt && <p className="mt-1">Archived {dateLabel(project.archivedAt)}</p>}
+            <p>Created by {project.createdBy.name} · {dateLabel(project.createdAt, timeZone)}</p>
+            <p className="mt-1">Last updated {dateLabel(project.lastUpdateAt, timeZone)}</p>
+            {project.archivedAt && <p className="mt-1">Archived {dateLabel(project.archivedAt, timeZone)}</p>}
           </div>
         </div>
       </section>
@@ -117,6 +122,7 @@ export default async function ProjectDetailPage({
         developerCount={activeDeveloperCount}
         developerListAvailable={developersResult.kind === "ok"}
         projectId={project.id}
+        timeZone={timeZone}
       />
 
       <section className="mt-6 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
@@ -130,7 +136,7 @@ export default async function ProjectDetailPage({
               <li className="py-4 first:pt-1 last:pb-1" key={item.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold capitalize">{humanize(item.kind)}</p>
-                  <time className="text-xs text-muted-foreground" dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time>
+                  <time className="text-xs text-muted-foreground" dateTime={item.createdAt}>{dateLabel(item.createdAt, timeZone)}</time>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{item.actor.name}
                   {item.previousStatus && item.newStatus && ` · ${humanize(item.previousStatus)} → ${humanize(item.newStatus)}`}

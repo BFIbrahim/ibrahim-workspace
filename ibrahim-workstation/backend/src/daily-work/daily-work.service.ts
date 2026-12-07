@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { AuthUser } from "../auth/auth.types.js";
-import { formatWorkspaceDate, getWorkspaceWorkDate, WORKSPACE_TIME_ZONE } from "../lib/workspace-date.js";
+import { formatWorkspaceDate, getWorkspaceWorkDate } from "../lib/workspace-date.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { DailyWorkRepository } from "../repositories/daily-work.repository.js";
+import { SettingsService } from "../settings/settings.service.js";
 import type {
   DailyTaskCreateInput,
   DailyTaskUpdateInput,
@@ -19,10 +20,12 @@ export class DailyWorkService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: DailyWorkRepository,
+    private readonly settings: SettingsService,
   ) {}
 
-  async getDay(user: AuthUser, workDate: Date) {
-    const today = getWorkspaceWorkDate();
+  async getDay(user: AuthUser, workDate: Date, configuredTimeZone?: string) {
+    const timeZone = configuredTimeZone ?? await this.settings.workspaceTimeZone();
+    const today = getWorkspaceWorkDate(new Date(), timeZone);
     if (workDate > today) throw new BadRequestException("Future daily work logs are not available.");
     const [log, candidates] = await Promise.all([
       this.repository.findDay(user.id, workDate),
@@ -33,14 +36,15 @@ export class DailyWorkService {
     return {
       workDate: formatWorkspaceDate(workDate),
       today: formatWorkspaceDate(today),
-      timeZone: WORKSPACE_TIME_ZONE,
+      timeZone: log?.timeZone ?? timeZone,
       log,
       carryForwardCandidates: candidates,
     };
   }
 
   async start(user: AuthUser) {
-    const workDate = getWorkspaceWorkDate();
+    const timeZone = await this.settings.workspaceTimeZone();
+    const workDate = getWorkspaceWorkDate(new Date(), timeZone);
     await this.prisma.client.$transaction(async transaction => {
       await transaction.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`;
       const existing = await transaction.dailyWorkLog.findUnique({
@@ -51,11 +55,11 @@ export class DailyWorkService {
       if (existing?.status === "ENDED") throw new ConflictException("Today's workday has already ended.");
       if (!existing) {
         await transaction.dailyWorkLog.create({
-          data: { userId: user.id, workDate, timeZone: WORKSPACE_TIME_ZONE },
+          data: { userId: user.id, workDate, timeZone },
         });
       }
     });
-    return this.getDay(user, workDate);
+    return this.getDay(user, workDate, timeZone);
   }
 
   async updatePlan(user: AuthUser, workDate: Date, input: DailyWorkPlanInput) {
@@ -133,7 +137,8 @@ export class DailyWorkService {
   }
 
   async carryForward(user: AuthUser, workDate: Date, taskId: string) {
-    const today = getWorkspaceWorkDate();
+    const timeZone = await this.settings.workspaceTimeZone();
+    const today = getWorkspaceWorkDate(new Date(), timeZone);
     if (workDate.getTime() !== today.getTime()) {
       throw new BadRequestException("Tasks can only be carried into today's work log.");
     }

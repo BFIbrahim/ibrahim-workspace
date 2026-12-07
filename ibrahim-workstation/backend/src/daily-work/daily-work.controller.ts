@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthRequest } from "../auth/auth.types.js";
 import { getWorkspaceWorkDate } from "../lib/workspace-date.js";
+import { SettingsService } from "../settings/settings.service.js";
 import {
   carryForwardSchema,
   dailyTaskCreateSchema,
@@ -15,17 +16,21 @@ import { DailyWorkService } from "./daily-work.service.js";
 
 @Controller("daily-work")
 export class DailyWorkController {
-  constructor(private readonly dailyWork: DailyWorkService) {}
+  constructor(
+    private readonly dailyWork: DailyWorkService,
+    private readonly settings: SettingsService,
+  ) {}
 
   @Get()
-  getDay(@Query() query: Record<string, unknown>, @Req() request: AuthRequest) {
+  async getDay(@Query() query: Record<string, unknown>, @Req() request: AuthRequest) {
     const parsed = dailyWorkQuerySchema.safeParse(query);
     if (!parsed.success) throw new BadRequestException("Invalid daily work date.");
     if (!request.user) throw new BadRequestException("Authenticated user is required.");
+    const timeZone = await this.settings.workspaceTimeZone();
     const workDate = parsed.data.date
       ? this.parseDate(parsed.data.date)
-      : getWorkspaceWorkDate();
-    return this.dailyWork.getDay(request.user, workDate);
+      : getWorkspaceWorkDate(new Date(), timeZone);
+    return this.dailyWork.getDay(request.user, workDate, timeZone);
   }
 
   @Post("start")

@@ -29,19 +29,124 @@
 }
 
 :root {
-  --background: #f5f7fa;
-  --foreground: #17283d;
+  color-scheme: light;
+  --background: #f6f7fd;
+  --foreground: #1b2038;
   --card: #ffffff;
-  --primary: #08766b;
+  --primary: #5b5de6;
   --primary-foreground: #ffffff;
-  --muted: #edf2f5;
-  --muted-foreground: #526478;
-  --border: #dce4ec;
+  --muted: #eff0fa;
+  --muted-foreground: #656b85;
+  --border: #e0e3f1;
   --destructive: #b91c1c;
-  --radius: 0.625rem;
+  --radius: 0.9rem;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0d1020;
+  --foreground: #eeefff;
+  --card: #161a30;
+  --primary: #a197ff;
+  --primary-foreground: #1d1646;
+  --muted: #232741;
+  --muted-foreground: #a6abc5;
+  --border: #323752;
+  --destructive: #fb7185;
 }
 
 @layer base {
   * { @apply border-border; }
-  body { @apply bg-background text-foreground; font-family: Arial, Helvetica, sans-serif; }
+  body {
+    @apply bg-background text-foreground;
+    background-image: radial-gradient(ellipse at 14% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 38%);
+    font-family: Arial, Helvetica, sans-serif;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+}
+
+@layer utilities {
+  .bg-card {
+    box-shadow: 0 18px 38px -28px rgb(49 46 129 / 35%);
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+  .dark .bg-card { box-shadow: 0 18px 42px -28px rgb(0 0 0 / 82%); }
+  .dark .bg-white { background-color: var(--card); }
+  .dark .bg-white\/95 { background-color: color-mix(in srgb, var(--background) 90%, transparent); }
+  .dark .bg-slate-100 { background-color: var(--muted); }
+  .dark .text-slate-700 { color: var(--foreground); }
+  .dark .text-amber-900, .dark .text-amber-950 { color: #fde68a; }
+  .dark .bg-sky-50 { background-color: rgb(14 165 233 / 16%); }
+  .dark .text-sky-700 { color: #7dd3fc; }
+  .dark .bg-violet-50 { background-color: rgb(139 92 246 / 17%); }
+  .dark .text-violet-700 { color: #c4b5fd; }
+  .dark .bg-amber-50 { background-color: rgb(245 158 11 / 15%); }
+  .dark .text-amber-700, .dark .text-amber-800 { color: #fcd34d; }
+  .dark .bg-emerald-50 { background-color: rgb(16 185 129 / 15%); }
+  .dark .text-emerald-700 { color: #6ee7b7; }
+  .dark .bg-rose-50 { background-color: rgb(244 63 94 / 15%); }
+  .dark .text-rose-700 { color: #fda4af; }
+  .dark .bg-red-50 { background-color: rgb(239 68 68 / 15%); }
+  .dark .text-red-800 { color: #fca5a5; }
+}
+
+.workspace-main {
+  position: relative;
+  isolation: isolate;
+}
+
+.workspace-main::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--primary) 23%, transparent) 1px, transparent 1.5px),
+    radial-gradient(circle, color-mix(in srgb, var(--primary) 12%, transparent) 1px, transparent 1.5px);
+  background-position: 0 0, 14px 14px;
+  background-size: 28px 28px, 56px 56px;
+  content: "";
+  pointer-events: none;
+  animation: drift-dots 34s linear infinite;
+}
+
+.workspace-main > * {
+  animation: page-enter 460ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.workspace-main > *:nth-child(2) { animation-delay: 45ms; }
+.workspace-main > *:nth-child(3) { animation-delay: 90ms; }
+.workspace-main > *:nth-child(4) { animation-delay: 135ms; }
+
+.float-art { animation: float-art 4s ease-in-out infinite; }
+
+@keyframes drift-dots {
+  to { background-position: 56px 28px, -14px 42px; }
+}
+
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float-art {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff !important; }
+  .workspace-main::before { display: none; }
+  .bg-card { box-shadow: none !important; }
+  .reports-print-area { color: #17283d; }
+  .reports-print-card { break-inside: avoid; }
 }

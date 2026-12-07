@@ -3,11 +3,13 @@ import {
   AlertCircle,
   ArrowDownRight,
   ArrowUpRight,
-  BriefcaseBusiness,
   CheckCircle2,
   CircleDashed,
+  CircleCheck,
   Clock3,
+  LaptopMinimal,
   MessageCircleMore,
+  NotebookPen,
   UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -40,15 +42,18 @@ function MetricCard({
   tone: string;
 }) {
   return (
-    <article className="rounded-xl border bg-card p-5 shadow-sm shadow-slate-900/[0.02]">
+    <article className={`relative overflow-hidden rounded-2xl border border-white/15 p-5 text-white shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-xl ${tone}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-sm text-white/80">{label}</p>
           <p className="mt-3 text-3xl font-semibold tracking-tight">{value.toLocaleString("en-US")}</p>
         </div>
-        <span className={`grid size-10 place-items-center rounded-lg ${tone}`}><Icon aria-hidden="true" className="size-[18px]" /></span>
+        <span className="float-art relative grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15 text-white shadow-inner shadow-white/10 backdrop-blur-sm">
+          <span aria-hidden="true" className="absolute right-2 top-2 size-1.5 rounded-full bg-white/80" />
+          <Icon aria-hidden="true" className="size-7" />
+        </span>
       </div>
-      <p className="mt-4 text-xs text-muted-foreground">{caption}</p>
+      <p className="mt-4 text-xs text-white/75">{caption}</p>
     </article>
   );
 }
@@ -134,11 +139,11 @@ function EvaluationActivity({ evaluations }: { evaluations: Extract<DashboardOve
 function WorkspaceOverview({ overview }: { overview: Extract<DashboardOverview, { scope: "workspace" }> }) {
   const metrics = overview.metrics;
   const cards = [
-    { label: "Total projects", value: metrics.totalProjects, caption: `${metrics.activeProjects} active · ${metrics.completedProjects} completed`, icon: BriefcaseBusiness, tone: "bg-sky-50 text-sky-700" },
-    { label: "Active developers", value: metrics.activeDevelopers, caption: "Available developer profiles", icon: UsersRound, tone: "bg-violet-50 text-violet-700" },
-    { label: "Pending tasks", value: metrics.pendingTasks, caption: "Not started across the workspace", icon: CircleDashed, tone: "bg-amber-50 text-amber-700" },
-    { label: "Active tasks", value: metrics.activeTasks, caption: "Currently in progress", icon: Activity, tone: "bg-emerald-50 text-emerald-700" },
-    { label: "Awaiting client", value: metrics.pendingClientResponses, caption: "Communication records awaiting a reply", icon: MessageCircleMore, tone: "bg-rose-50 text-rose-700" },
+    { label: "Total projects", value: metrics.totalProjects, caption: `${metrics.activeProjects} active · ${metrics.completedProjects} completed`, icon: LaptopMinimal, tone: "bg-gradient-to-br from-indigo-500 to-blue-700" },
+    { label: "Active developers", value: metrics.activeDevelopers, caption: "Available developer profiles", icon: UsersRound, tone: "bg-gradient-to-br from-violet-500 to-indigo-700" },
+    { label: "Pending tasks", value: metrics.pendingTasks, caption: "Not started across the workspace", icon: NotebookPen, tone: "bg-gradient-to-br from-amber-500 to-orange-700" },
+    { label: "Active tasks", value: metrics.activeTasks, caption: "Currently in progress", icon: CircleCheck, tone: "bg-gradient-to-br from-emerald-500 to-teal-700" },
+    { label: "Awaiting client", value: metrics.pendingClientResponses, caption: "Communication records awaiting a reply", icon: MessageCircleMore, tone: "bg-gradient-to-br from-rose-500 to-pink-700" },
   ];
 
   return (
@@ -149,7 +154,7 @@ function WorkspaceOverview({ overview }: { overview: Extract<DashboardOverview, 
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Good to have you back.</h1>
           <p className="mt-2 text-sm text-muted-foreground">A current view of projects, team activity, and today&apos;s work.</p>
         </div>
-        <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "Asia/Dhaka" }).format(new Date())}</p>
+        <p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: overview.timeZone }).format(new Date())}</p>
       </section>
       <section aria-label="Workspace metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map(card => <MetricCard {...card} key={card.label} />)}

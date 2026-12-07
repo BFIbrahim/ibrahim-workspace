@@ -22,12 +22,17 @@ function fakeDatabase(user) {
     user:{
       findUnique:async({where})=>where.email===user.email?{...user}:null,
       findFirst:async({where})=>where.id===user.id&&user.isActive&&!user.archivedAt?{id:user.id,name:user.name,email:user.email,role:user.role}:null,
+      findMany:async()=>[{id:user.id,name:user.name,email:user.email,role:user.role,isActive:user.isActive,createdAt:new Date(),updatedAt:new Date()}],
     },
     authSession:{
       findUnique:async({where})=>sessions.get(where.tokenHash)??null,
       upsert:async({where,create,update})=>{const row=sessions.has(where.tokenHash)?{...sessions.get(where.tokenHash),...update}:create;sessions.set(where.tokenHash,structuredClone(row));return row;},
       deleteMany:async({where})=>{sessions.delete(where.tokenHash);return{count:1};},
       updateMany:async({where,data})=>{if(sessions.has(where.tokenHash))Object.assign(sessions.get(where.tokenHash),data);return{count:1};},
+    },
+    workspaceSettings:{
+      findUniqueOrThrow:async()=>({timeZone:"Asia/Dhaka",updatedAt:new Date("2026-12-07T00:00:00.000Z")}),
+      update:async({data})=>({timeZone:data.timeZone,updatedAt:new Date()}),
     },
     $queryRaw:async(_sql,key)=>{const count=(counters.get(key)??0)+1;counters.set(key,count);return[{attempts:count}];},
   }};
@@ -82,6 +87,7 @@ test("authentication HTTP security and session lifecycle",async(t)=>{
       assert.equal((await client.request("/projects")).status,401);
       assert.equal((await client.request("/developers")).status,401);
       assert.equal((await client.request("/daily-work")).status,401);
+      assert.equal((await client.request("/performance")).status,401);
       assert.equal((await client.request("/projects/81a22b74-9581-4f4e-9e2b-5fae10eb2128/assignments")).status,401);
       const token=await client.request("/auth/csrf");csrf=token.body.csrfToken;
       assert.match(csrf,/^[a-f0-9]{64}$/);assert.match(client.lastSetCookie,/HttpOnly/i);assert.match(client.lastSetCookie,/SameSite=Lax/i);
@@ -101,6 +107,11 @@ test("authentication HTTP security and session lifecycle",async(t)=>{
       assert.equal((await client.request("/auth/me")).status,200);
       assert.equal((await client.request("/daily-work/start",{method:"POST",body:{}})).status,403);
       assert.equal((await browser(client.cookie+"tampered").request("/auth/me")).status,401);
+      assert.equal((await client.request("/settings/profile")).status,200);
+      const workspace=await client.request("/settings/workspace");
+      assert.equal(workspace.status,200);assert.equal(workspace.body.timeZone,"Asia/Dhaka");
+      const accounts=await client.request("/settings/accounts");
+      assert.equal(accounts.status,200);assert.ok(!JSON.stringify(accounts.body).includes("passwordHash"));
       assert.ok([...db.sessions.keys()].every(key=>/^[a-f0-9]{64}$/.test(key)));
     });
     await t.test("roles are rechecked and inactive accounts lose the current session",async()=>{
@@ -108,7 +119,9 @@ test("authentication HTTP security and session lifecycle",async(t)=>{
       user.role="MEMBER";assert.equal((await client.request("/test-admin")).status,403);
       assert.equal((await client.request("/projects")).status,403);
       assert.equal((await client.request("/developers")).status,403);
+      assert.equal((await client.request("/performance")).status,403);
       assert.equal((await client.request("/projects/81a22b74-9581-4f4e-9e2b-5fae10eb2128/assignments")).status,403);
+      assert.equal((await client.request("/settings/accounts")).status,403);
       assert.equal((await client.request("/auth/me")).body.user.role,"MEMBER");
       user.role="ADMIN";user.isActive=false;assert.equal((await client.request("/auth/me")).status,401);
       user.isActive=true;assert.equal((await client.request("/auth/me")).status,401);

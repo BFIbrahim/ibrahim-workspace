@@ -22,6 +22,7 @@ const mutableFields = [
   "nextAction",
   "clientStatus",
   "internalNotes",
+  "excludeFromDeveloperFeedback",
 ] as const;
 
 type MutableProjectField = typeof mutableFields[number];
@@ -73,6 +74,7 @@ export class ProjectsService {
           nextAction: input.nextAction ?? null,
           clientStatus: input.clientStatus,
           internalNotes: input.internalNotes ?? null,
+          excludeFromDeveloperFeedback: input.excludeFromDeveloperFeedback,
         },
       });
       const snapshot = Object.fromEntries(mutableFields.map(field => [field, historyValue(project[field])]));

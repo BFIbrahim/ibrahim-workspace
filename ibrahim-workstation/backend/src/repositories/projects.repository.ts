@@ -12,6 +12,7 @@ const projectListSelect = {
   progress: true,
   deadline: true,
   clientStatus: true,
+  excludeFromDeveloperFeedback: true,
   lastUpdateAt: true,
   updatedAt: true,
 } satisfies Prisma.ProjectSelect;
@@ -31,6 +32,7 @@ const projectDetailSelect = {
   nextAction: true,
   clientStatus: true,
   internalNotes: true,
+  excludeFromDeveloperFeedback: true,
   archivedAt: true,
   createdAt: true,
   updatedAt: true,
